@@ -1,1 +1,36 @@
-Welcome to the Foundry wiki!
+# Foundry
+
+Foundry is a small Blizzard-first library for World of Warcraft addon authors — an alternative to Ace3 for authors who want one, built on Blizzard's modern API surface. At runtime it is exposed as `_G.Foundry_1_0`.
+
+This wiki is the **API reference**. For what Foundry is and why it exists, start with the [README](https://github.com/Royaleint/Foundry/blob/main/README.md).
+
+## Modules
+
+Each module is self-contained: declare `## Dependencies: Foundry-1.0` and use only the modules you need.
+
+| Module | Status | Reference |
+|---|---|---|
+| **Commands** | Planned | [Foundry.Commands](Foundry-Commands) |
+| **Events** | Planned | — |
+| **Lifecycle** | Planned | — |
+| **DB** | Planned | — |
+| **List** | Planned | — |
+| **Tooltip** | Planned | — |
+| **Menu** | Planned | — |
+
+## Accessing Foundry at runtime
+
+```lua
+local F = _G.Foundry_1_0
+if not F then
+    error("MyAddon requires Foundry-1.0. Please install or enable it.")
+end
+```
+
+Foundry on its own does nothing — it only runs when an addon depends on it.
+
+## Roadmap
+
+Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. The current focus is **Commands** (consumers: Homestead and BawrSpam). The remaining modules — Events, Lifecycle, DB, List, Tooltip, Menu — are planned and ship as their consumers exercise them.
+
+There are no dates here on purpose: a module ships when an addon has actually proven it, not on a schedule. To propose or pull forward a module, see [Adding new modules](https://github.com/Royaleint/Foundry/blob/main/README.md#adding-new-modules) in the README.
