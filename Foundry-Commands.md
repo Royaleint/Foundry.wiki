@@ -2,6 +2,8 @@
 
 Part of the [Foundry](Home) API reference.
 
+> New to WoW addons? [Start here →](Getting-Started)
+
 Foundry.Commands is a thin bridge over WoW's native slash command system. It
 gives an addon one place to register its slash commands and subcommands, with
 auto generated help, aliases, a guard, and clean teardown, without hiding the
