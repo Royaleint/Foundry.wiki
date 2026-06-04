@@ -10,15 +10,15 @@ This wiki is the **API reference**. For what Foundry is and why it exists, start
 
 Each module is self-contained: declare `## Dependencies: Foundry-1.0` and use only the modules you need.
 
-| Module | Status | Reference |
-|---|---|---|
-| **Commands** | Available | [Foundry.Commands](Foundry-Commands) |
-| **Events** | Available | [Foundry.Events](Foundry-Events) |
-| **Lifecycle** | Planned | — |
-| **DB** | Planned | — |
-| **List** | Planned | — |
-| **Tooltip** | Planned | — |
-| **Menu** | Planned | — |
+| Module | What it bridges | Status | Reference |
+|---|---|---|---|
+| **Commands** | Slash commands — Blizzard's `SlashCmdList` + `SLASH_*` registration system | Available | [Foundry.Commands](Foundry-Commands) |
+| **Events** | Game events — Blizzard's frame event system (`RegisterEvent`/`OnEvent`, `RegisterUnitEvent`) | Available | [Foundry.Events](Foundry-Events) |
+| **Lifecycle** | Addon startup — the `ADDON_LOADED`, `PLAYER_LOGIN`, and `PLAYER_LOGOUT` events | Planned | — |
+| **DB** | Saved data — Blizzard's `SavedVariables` persistence | Planned | — |
+| **List** | Scrolling lists — Blizzard's `ScrollBox` system (`ScrollBoxListView`, `DataProvider`, `ScrollUtil`) | Planned | — |
+| **Tooltip** | Tooltip hooks — the modern `TooltipDataProcessor` system | Planned | — |
+| **Menu** | Context menus — the modern `Blizzard_Menu` / `MenuUtil` system | Planned | — |
 
 ## Accessing Foundry at runtime
 
