@@ -14,7 +14,7 @@ Each module is self-contained: declare `## Dependencies: Foundry-1.0` and use on
 |---|---|---|---|
 | **Commands** | Slash commands — Blizzard's `SlashCmdList` + `SLASH_*` registration system | Available | [Foundry.Commands](Foundry-Commands) |
 | **Events** | Game events — Blizzard's frame event system (`RegisterEvent`/`OnEvent`, `RegisterUnitEvent`) | Available | [Foundry.Events](Foundry-Events) |
-| **Lifecycle** | Addon startup — the `ADDON_LOADED`, `PLAYER_LOGIN`, and `PLAYER_LOGOUT` events | Planned | — |
+| **Lifecycle** | Addon startup — the `ADDON_LOADED`, `PLAYER_LOGIN`, and `PLAYER_LOGOUT` events | Available | [Foundry.Lifecycle](Foundry-Lifecycle) |
 | **DB** | Saved data — Blizzard's `SavedVariables` persistence | Planned | — |
 | **List** | Scrolling lists — Blizzard's `ScrollBox` system (`ScrollBoxListView`, `DataProvider`, `ScrollUtil`) | Planned | — |
 | **Tooltip** | Tooltip hooks — the modern `TooltipDataProcessor` system | Planned | — |
@@ -33,6 +33,6 @@ Foundry on its own does nothing — it only runs when an addon depends on it.
 
 ## Roadmap
 
-Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. **Commands** and **Events** are available now (consumers: Homestead and BawrSpam). The remaining modules — Lifecycle, DB, List, Tooltip, Menu — are planned and ship as their consumers exercise them.
+Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. **Commands**, **Events**, and **Lifecycle** are available now (consumers: Homestead and BawrSpam). The remaining modules — DB, List, Tooltip, Menu — are planned and ship as their consumers exercise them.
 
 There are no dates here on purpose: a module ships when an addon has actually proven it, not on a schedule. To propose or pull forward a module, see [Adding new modules](https://github.com/Royaleint/Foundry/blob/main/README.md#adding-new-modules) in the README.
