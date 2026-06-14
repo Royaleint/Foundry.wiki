@@ -7,14 +7,14 @@ Part of the [Foundry](Home) API reference.
 Foundry.Events is a thin bridge over WoW's native frame-event system. It gives
 an addon one controller that owns a single hidden frame and an
 `event → handler` table, so registering, dispatching, and tearing down game
-events all live in one place — without hiding the native primitive underneath.
+events all live in one place, without hiding the native primitive underneath.
 
 This page explains the native event model first, then why a per-consumer
 controller helps once an addon registers more than a handful of events, then the
 Foundry.Events API with worked examples, the escape hatch, and finally how to
 migrate from AceEvent-3.0.
 
-> **API version:** Foundry.Events is API version 1 — assert it with
+> **API version:** Foundry.Events is API version 1. Assert it with
 > `F:RequireModule("Events", 1)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
 > `F.API_VERSION`.)
@@ -46,11 +46,11 @@ end)
 
 The pieces that make this work:
 
-1. `CreateFrame("Frame")` — a frame is the only object that receives events. It
+1. `CreateFrame("Frame")`: a frame is the only object that receives events. It
    does not need to be shown or parented to anything to listen.
-2. `frame:RegisterEvent("EVENT_NAME")` — subscribe the frame to one event. Call
+2. `frame:RegisterEvent("EVENT_NAME")`: subscribe the frame to one event. Call
    it again for each event you want.
-3. `OnEvent(self, event, ...)` — the one script that fires for **every**
+3. `OnEvent(self, event, ...)`: the one script that fires for **every**
    registered event on that frame. The first argument is the frame, the second
    is the event name, and the rest is that event's payload.
 
@@ -82,7 +82,7 @@ ad-hoc frames, and then three things tend to rot:
   branch, others in another frame's; there is no single place that says "here is
   everything this addon listens to."
 - **Cleanup is manual and easy to miss.** To stop listening you have to find the
-  right frame and call `UnregisterEvent` on it — and "unregister everything this
+  right frame and call `UnregisterEvent` on it, and "unregister everything this
   addon set up" means tracking every frame you created.
 - **Discoverability suffers.** Which events are live, and which function handles
   each one, is spread across `RegisterEvent` calls and `if`/`elseif` branches in
@@ -109,15 +109,15 @@ local events = F.Events:New("MyAddon")
 frame (`CreateFrame("Frame")`) and the `event → handler` table for this addon.
 No event is registered on the frame until your first `:Register` call. Foundry
 does not attach anything to your addon object; you call methods on the controller
-explicitly. Foundry favors composition by reference — you hold the controller and
-call its methods — over mixing methods onto your addon object the way some
+explicitly. Foundry favors composition by reference (you hold the controller and
+call its methods) over mixing methods onto your addon object the way some
 libraries do.
 
 `owner` is a single argument:
 
 | Argument | Type | Required | Meaning |
 |---|---|---|---|
-| `owner` | string | yes | Owner identity. Used to label the controller and its shared frame for diagnostics, and to scope `:UnregisterAll`. Must be a non-empty string. |
+| `owner` | string | yes | Required identity argument. Must be a non-empty string (an empty or non-string owner is rejected). It is stored on the controller but not otherwise read: it does not name the frame, does not appear in diagnostics, and does not scope `:UnregisterAll` (teardown is always scoped to the controller instance). Reserved for future diagnostic use. |
 
 A controller is independent: two controllers (even for the same owner string)
 own two different frames and two different handler tables, and tearing one down
@@ -157,8 +157,8 @@ it as the first argument.
 ### `controller:RegisterUnit(event, handler, unit1 [, unit2])`
 
 A thin pass-through to the native `frame:RegisterUnitEvent`. It behaves exactly
-like `:Register` — same `(event, ...)` handler signature, same one-handler-per-
-event rule — but the event is filtered to the one or two units you name:
+like `:Register` (same `(event, ...)` handler signature, same one-handler-per-
+event rule), but the event is filtered to the one or two units you name:
 
 ```lua
 events:RegisterUnit("UNIT_HEALTH", function(event, unit)
@@ -190,7 +190,7 @@ so you can `:Register` it again.
 
 A controller holds **one handler per event**. Calling `:Register` (or
 `:RegisterUnit`) for an event that is already registered on this controller is
-**rejected**, and the existing registration is left unchanged — Foundry refuses
+**rejected**, and the existing registration is left unchanged. Foundry refuses
 the operation rather than silently overwriting your first handler. To replace a
 handler, `:Unregister` the event first, then register the new one.
 
@@ -200,7 +200,7 @@ event out to multiple handlers on a single controller.
 
 **Validation.** `:Register` and `:RegisterUnit` reject bad input rather than
 normalizing it (dev builds raise a Lua error; release builds print a diagnostic
-and refuse — the call returns nothing either way). `event` must be a non-empty string; `handler` must be a function;
+and refuse; the call returns nothing either way). `event` must be a non-empty string; `handler` must be a function;
 `:RegisterUnit` requires `unit1`. Validation is **atomic**: a rejected call
 leaves both the controller's table and the native frame's registration set
 exactly as they were.
@@ -209,11 +209,11 @@ exactly as they were.
 
 Because a controller holds one handler per event, several feature modules that
 each want the *same* event (say `PLAYER_LOGIN`) cannot all `:Register` it on one
-shared controller — the second registration is rejected. Two patterns handle this:
+shared controller, because the second registration is rejected. Two patterns handle this:
 
 - **One controller per module (recommended).** Each feature module makes its own
-  controller — `F.Events:New("MyAddon.Vendors")`, `F.Events:New("MyAddon.Map")`,
-  and so on — and owns its own events and cleanup. Each controller owns one small
+  controller (`F.Events:New("MyAddon.Vendors")`, `F.Events:New("MyAddon.Map")`,
+  and so on) and owns its own events and cleanup. Each controller owns one small
   hidden frame, and frames are cheap, so a dozen modules with a dozen controllers
   is a non-issue. The payoff is isolation: `vendors.events:UnregisterAll()` tears
   down exactly that module's events and nothing else.
@@ -222,8 +222,8 @@ shared controller — the second registration is rejected. Two patterns handle t
   this when modules must react to a shared event in a guaranteed order, or when
   you want a single teardown point.
 
-Prefer per-module controllers unless you have a specific reason to centralize —
-it is the cleaner default and matches how each module already owns its own state.
+Prefer per-module controllers unless you have a specific reason to centralize.
+It is the cleaner default and matches how each module already owns its own state.
 
 ---
 
@@ -237,14 +237,15 @@ events:UnregisterAll()                   -- remove every handler this controller
 ```
 
 - `:IsRegistered(event)` returns whether this controller currently has a handler
-  for `event`.
+  for `event`. Called on a controller after `:Destroy`, it returns nil rather
+  than a boolean, because it refuses like every other post-Destroy call.
 - `:Unregister(event)` removes the handler and calls the matching native
   `frame:UnregisterEvent(event)`. It is **idempotent**: unregistering an event
   that is not registered is a no-op, not an error. Re-registering an event after
   unregistering it works.
 - `:UnregisterAll()` removes every handler this controller owns and calls
   `frame:UnregisterAllEvents()`. This is the "stop listening to everything I set
-  up" call — one line, no per-frame bookkeeping.
+  up" call: one line, no per-frame bookkeeping.
 
 `:Unregister` and `:UnregisterAll` always call the matching native unregister, so
 the frame's live event set never drifts out of sync with the controller's
@@ -258,8 +259,10 @@ handler table.
 events:Destroy()
 ```
 
-`:Destroy` unregisters every event, clears the dispatch table, hides and releases
-the shared frame, and marks the controller destroyed. Call it when you want
+`:Destroy` unregisters every event, clears the dispatch table, detaches the
+OnEvent script and hides the shared frame, and marks the controller destroyed.
+The frame is not destroyed (WoW frames persist); a destroyed controller simply
+stops listening. Call it when you want
 deterministic teardown (for example when disabling a feature module); otherwise
 normal Lua object lifetime handles it once you drop your reference.
 
@@ -271,7 +274,7 @@ release builds refuse), so a destroyed controller can never quietly half-work.
 ## 7. A worked example: a feature you can toggle
 
 A controller's register/unregister pair is exactly what a feature with an on/off
-switch wants — it registers its events when enabled and drops them when disabled,
+switch wants: it registers its events when enabled and drops them when disabled,
 without leaving a frame listening in the background:
 
 ```lua
@@ -312,29 +315,31 @@ local handles = events:GetNativeHandles()
 ```
 
 The `handlers` table is a **snapshot**, not the live dispatch table: reading or
-mutating it cannot corrupt dispatch. The `frame`, by contrast, is the live frame
-— calling `frame:RegisterEvent(...)` on it directly does change what fires, which
+mutating it cannot corrupt dispatch. The `frame`, by contrast, is the live frame:
+calling `frame:RegisterEvent(...)` on it directly does change what fires, which
 is the intended escape-hatch behavior.
 
-Use this when you need the actual frame — to set an additional script on it, to
+Use this when you need the actual frame: to set an additional script on it, to
 hand it to a Blizzard API that expects a frame, or to read exactly which events
 are live. You own the controller and the native handles together; reaching for
-the handles does not detach the controller.
+the handles does not detach the controller. Called on a controller after
+`:Destroy`, `:GetNativeHandles` returns nil rather than a table, because it
+refuses like every other post-Destroy call.
 
 ---
 
 ## 9. Migrating from AceEvent-3.0
 
 > **Scope: this covers AceEvent's event registration only.** AceEvent-3.0 also
-> provides a message bus — `RegisterMessage` / `SendMessage` /
-> `UnregisterMessage` — for inter-module communication. Foundry.Events does
+> provides a message bus (`RegisterMessage` / `SendMessage` /
+> `UnregisterMessage`) for inter-module communication. Foundry.Events does
 > **not** replace that (see §10). If your addon uses AceEvent messages, keep
 > AceEvent for them, use CallbackHandler-1.0 directly, or roll your own
 > dispatcher; migrating your *events* here does not migrate your *messages*.
 
 AceEvent mixes `RegisterEvent` onto your addon object and routes each event
 either to a method named by string or to a closure you pass inline. Both forms
-appear in real addons; both migrate the same way — into explicit
+appear in real addons; both migrate the same way, into explicit
 `controller:Register` calls.
 
 ### The method-name handler form
@@ -383,7 +388,7 @@ you want behind the closure.
 ### The closure handler form
 
 AceEvent also accepts an inline function instead of a method name. This migrates
-almost verbatim — the only change is the handler signature.
+almost verbatim: the only change is the handler signature.
 
 **Before (AceEvent-3.0, closure form):**
 
@@ -432,9 +437,9 @@ end
 One behavior worth carrying into a migration: a single controller holds **one
 handler per event**. If your addon registered the same event from two places and
 relied on the last registration winning, that ambiguity surfaces during
-migration as a rejected duplicate registration. Resolve it deliberately — combine
-the two reactions into one handler, or give the second one its own controller
-(§4.5) — rather than relying on last-write-wins.
+migration as a rejected duplicate registration. Resolve it deliberately (combine
+the two reactions into one handler, or give the second one its own controller,
+§4.5) rather than relying on last-write-wins.
 
 ---
 

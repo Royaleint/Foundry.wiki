@@ -81,7 +81,7 @@ local cmd = F.Commands:New({
 `:New` returns a controller object that you hold. The controller owns this
 addon's slash registrations. Foundry does not attach anything to your addon
 object; you call methods on the controller explicitly. Foundry favors
-composition by reference — you hold the controller and call its methods — over
+composition by reference (you hold the controller and call its methods) over
 mixing methods onto your addon object the way some libraries do.
 
 `config` fields:
@@ -89,12 +89,17 @@ mixing methods onto your addon object the way some libraries do.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | string | yes | Owner identity. Used to scope and clean up the controller and as the basis for the `SlashCmdList` registration. |
-| `slashes` | array of strings | yes, at least one | The slash strings to register, with or without a leading `/`. The first is canonical; the rest are aliases routed to the same handler. |
+| `slashes` | array of strings | yes, at least one | The slash strings to register, with or without a leading `/`; each must be a single slash token (no internal whitespace, no embedded slashes). The first is canonical; the rest are aliases routed to the same handler. |
 | `description` | string | no | One line summary printed as the first line of auto help. |
 | `defaultHandler` | function | no | Runs when the bare slash is typed with no arguments. If absent, the bare slash prints auto help. |
 | `guard` | function | no | A pre dispatch check. See section 6. |
 | `printer` | function | no | How the controller prints to chat. Defaults to the default chat frame. See section 7. |
 | `unknownMessage` | string or function | no | The message shown when no subcommand matches. It is the entire unknown-command output (the command list is not appended); include a hint like `type /x help` here to point users at the list. A function receives the input and returns the (e.g. localized) string; a string is printed as-is. Defaults to the English `Unknown command: <input>`. |
+
+`:New` validates everything before it touches a global, and **refuses on a
+slash-name collision**: if `SlashCmdList[NAME]` or any `SLASH_<NAME>n` global is
+already set (NAME is `name` upper-cased), it raises in dev / prints in release and
+returns nil, rather than overwriting another addon's command.
 
 ---
 
@@ -122,12 +127,12 @@ cmd:Register({
 **Validation.** `:Register` rejects bad input rather than normalizing it (dev
 builds raise; release builds print and skip), so these are hard requirements:
 
-- `name` — a string, non-empty, and already trimmed (no leading or trailing
+- `name`: a string, non-empty, and already trimmed (no leading or trailing
   whitespace; Foundry rejects rather than trimming). It must not be `"help"`
   and not `"help"` followed by any whitespace character, since those route to
   auto help at dispatch and would be unreachable.
-- `handler` — required, and must be a function.
-- `aliases` — if given, a table of non-empty, already-trimmed strings (no type
+- `handler`: required, and must be a function.
+- `aliases`: if given, a table of non-empty, already-trimmed strings (no type
   coercion); none may be `"help"` or `"help"` followed by any whitespace
   character; and none may duplicate another alias in the same spec or collide
   with an already-registered name or alias.
@@ -325,7 +330,7 @@ the handles does not detach the controller.
 ## 10. Removing things: `Unregister` and `Destroy`
 
 ```lua
-cmd:Unregister("scan")   -- remove one subcommand by its registered name
+cmd:Unregister("scan")   -- remove one subcommand by its primary name or any alias
 cmd:Destroy()            -- tear down every slash registration this controller owns
 ```
 
@@ -333,6 +338,10 @@ cmd:Destroy()            -- tear down every slash registration this controller o
 the slash stops responding. Call it at shutdown if you want deterministic
 cleanup; otherwise normal Lua object lifetime handles it. Re-registering a name
 after unregistering it works.
+
+`Unregister` accepts a subcommand's primary name or any of its aliases (matched
+case-insensitively) and removes the whole entry, every alias included. It is a
+no-op when the name is not registered.
 
 ---
 
