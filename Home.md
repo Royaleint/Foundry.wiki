@@ -1,10 +1,18 @@
 # Foundry
 
-Foundry is a small Blizzard-first library for World of Warcraft addon authors — an alternative to Ace3 for authors who want one, built on Blizzard's modern API surface. At runtime it is exposed as `_G.Foundry_1_0`.
+Foundry is a small toolkit for building WoW addons. I made it while reworking my own addons (Homestead and BawrSpam), and since the work was happening anyway, I cleaned it up so other people could use it too.
 
-This wiki is the **API reference**. For what Foundry is and why it exists, start with the [README](https://github.com/Royaleint/Foundry/blob/main/README.md).
+If you've built an addon before, you've probably used Ace3. Foundry isn't trying to replace it — Ace3 is solid and still maintained. The thing is, Ace3 was built for an older version of WoW's API, and Blizzard has added a lot since then: a proper settings system, a new menu system, better scrolling lists, cleaner tooltip hooks. A bunch of that newer stuff either has no good library wrapping it, or the old community libraries that did have gone unmaintained. So you end up either fighting the raw Blizzard code yourself or leaning on a library nobody's touched in years.
+
+That's the gap Foundry fills. It wraps the modern Blizzard stuff so you write a few clean lines instead of a verbose mess — but it never hides the real Blizzard objects from you. There's always a way to reach underneath and grab the raw thing when you need to. You're saving yourself typing, not giving up control.
+
+Right now it handles the everyday stuff: slash commands, game events, addon startup/login, saved settings (and it reads your existing AceDB save files as-is, so switching doesn't nuke anyone's settings), and Blizzard's scrolling lists. Menus and tooltips are next.
+
+The best part is you don't have to commit to anything. Grab one piece, keep using Ace3 for everything else, and add more whenever you feel like it. And if there's some Blizzard API you wish was easier to use, tell me — that's literally how every module so far got added. You bring an addon and a thing you want made simpler, and that's enough.
 
 > New to WoW addons? [Start here →](Getting-Started)
+
+This wiki is the **API reference** — full docs for each module are below. At runtime Foundry is exposed as `_G.Foundry_1_0`.
 
 ## Modules
 
