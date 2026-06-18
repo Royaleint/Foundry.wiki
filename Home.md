@@ -11,6 +11,8 @@ Right now it handles the everyday stuff: slash commands, game events, addon star
 The best part is you don't have to commit to anything. Grab one piece, keep using Ace3 for everything else, and add more whenever you feel like it. And if there's some Blizzard API you wish was easier to use, tell me that's literally how every module so far got added. You bring an addon and a thing you want made simpler, and that's enough.
 
 > New to WoW addons? [Start here →](Getting-Started)
+>
+> Packaging for CurseForge, Wago, or embedded releases? [Package Foundry with your addon →](Packaging-Foundry)
 
 This wiki is the **API reference** — full docs for each module are below. At runtime Foundry is exposed as `_G.Foundry_1_0`.
 
