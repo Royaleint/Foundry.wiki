@@ -13,6 +13,8 @@ The best part is you don't have to commit to anything. Grab one piece, keep usin
 > New to WoW addons? [Start here →](Getting-Started)
 >
 > Packaging for CurseForge, Wago, or embedded releases? [Package Foundry with your addon →](Packaging-Foundry)
+>
+> Moving from Ace3? [Use the Ace-to-Foundry migration guide →](Ace-to-Foundry-Migration)
 
 This wiki is the **API reference** — full docs for each module are below. At runtime Foundry is exposed as `_G.Foundry_1_0`.
 
