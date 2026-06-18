@@ -72,6 +72,7 @@ MyAddon/
   Core.lua
   Libs/
     Foundry-1.0/
+      Foundry-1.0.xml
       Foundry.lua
       LICENSE
       Modules/
@@ -82,7 +83,20 @@ MyAddon/
         List.lua
 ```
 
-Your `embeds.xml` loads Foundry before your addon code:
+Your `embeds.xml` loads Foundry before your addon code. If your pinned Foundry
+tag contains `Foundry-1.0.xml`, use the manifest:
+
+```xml
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+  <Include file="Libs\Foundry-1.0\Foundry-1.0.xml"/>
+</Ui>
+```
+
+The manifest carries Foundry's runtime load order, so consumers do not need to
+hand-maintain the module list.
+
+Use the explicit script list only when embedding an older Foundry tag that does
+not have `Foundry-1.0.xml`:
 
 ```xml
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
@@ -99,13 +113,11 @@ Use `<Script>` for Lua files. Use `<Include>` only for XML files.
 
 ---
 
-## Preferred Future Embed Path
+## What The Manifest Contains
 
-Foundry should ship its own XML manifest so consumers do not hand-maintain the
-module list:
+`Foundry-1.0.xml` is a small loader file shipped by Foundry:
 
 ```xml
-<!-- Libs\Foundry-1.0\Foundry-1.0.xml -->
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
   <Script file="Foundry.lua"/>
   <Script file="Modules\Commands.lua"/>
@@ -116,15 +128,8 @@ module list:
 </Ui>
 ```
 
-Then consumers can load Foundry with one line:
-
-```xml
-<Ui xmlns="http://www.blizzard.com/wow/ui/">
-  <Include file="Libs\Foundry-1.0\Foundry-1.0.xml"/>
-</Ui>
-```
-
-Until that manifest exists, consumers must list the runtime Lua files explicitly.
+Those paths are relative to the manifest's own folder. Your addon includes the
+manifest; Foundry owns the internal file list.
 
 ---
 
@@ -136,7 +141,7 @@ If Foundry is pulled as an external for an embedded Wago package:
 externals:
   Libs/Foundry-1.0:
     url: https://github.com/Royaleint/Foundry
-    tag: v1.0.5
+    tag: <foundry-release-tag>
 
 ignore:
   - .git
@@ -158,6 +163,7 @@ Pin to a release tag. Do not embed a moving branch for public releases.
 
 - Use `foundry` as the CurseForge dependency slug.
 - Use `<Script>` for `.lua` files.
+- Use `<Include>` for Foundry's XML manifest.
 - Keep `embeds.xml` before your addon's Lua files in the `.toc`.
 - Keep `LICENSE` with embedded Foundry copies.
 - Do not call `C_AddOns.LoadAddOn("Foundry-1.0")` from your addon to force-load
