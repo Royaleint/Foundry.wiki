@@ -14,8 +14,8 @@ controller helps once an addon registers more than a handful of events, then the
 Foundry.Events API with worked examples, the escape hatch, and finally how to
 migrate from AceEvent-3.0.
 
-> **API version:** Foundry.Events is API version 1. Assert it with
-> `F:RequireModule("Events", 1)` if your addon needs the module present at a
+> **API version:** Foundry.Events is API version 2. Assert it with
+> `F:RequireModule("Events", 2)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
 > `F.API_VERSION`.)
 
@@ -146,7 +146,7 @@ end)
 reader coming from raw `OnEvent` has to adjust: the native frame `self` is
 **dropped**. Your handler's first argument is the **event name**, and the rest
 (`...`) is the native payload exactly as WoW delivers it. If you need the frame
-itself, reach for it through `:GetNativeHandles()` (see §8) rather than expecting
+itself, reach for it through `:GetNativeHandles()` (see §9) rather than expecting
 it as the first argument.
 
 ```lua
@@ -227,7 +227,144 @@ It is the cleaner default and matches how each module already owns its own state
 
 ---
 
-## 5. Querying and removing
+## 5. Bucket registration: `controller:RegisterBucket(spec)`
+
+WoW events often arrive in bursts. `BAG_UPDATE` fires once per affected slot
+when items move — moving four items fires four events in the same frame. An
+addon that refreshes its UI on each fire does four refreshes where one would
+do. Blizzard's answer for bag changes specifically is `BAG_UPDATE_DELAYED`, a
+separate event that fires once after the burst settles. `RegisterBucket`
+generalizes that pattern to any event, using a timer-based window instead of
+a game-level sentinel.
+
+```lua
+local handle = events:RegisterBucket({
+    events   = "BAG_UPDATE",
+    interval = 0.5,
+    handler  = function() MyAddon:RefreshBags() end,
+})
+```
+
+The call registers the member events on the controller, starts a coalescing
+window the first time one fires, and calls `handler` once per window rather
+than once per event. The handle it returns lets you cancel the bucket
+independently of tearing down the whole controller.
+
+### The spec table
+
+| Field | Type | Required | Default |
+|---|---|---|---|
+| `events` | string or array of strings | yes | — |
+| `interval` | number (finite, > 0) | yes | — |
+| `edge` | `"leading"` or `"trailing"` | no | `"leading"` |
+| `handler` | function | yes | — |
+
+`events` is a single event name or an array of names. All member events share
+one coalescing window and one handler: any of them can open or extend the
+window.
+
+`interval` is the window length in seconds. A finite positive number is
+required. Zero, `NaN`, and `math.huge` are all rejected — they would schedule
+a flush that never sensibly fires, silently dropping coalesced events.
+
+### Leading vs trailing edge
+
+**Leading edge** (`"leading"`, the default): the first event in a burst opens
+the window. Events that arrive during the window are absorbed; the timer is
+not reset. The handler fires once, at the end of the window, anchored to the
+**first** event.
+
+**Trailing edge** (`"trailing"`): every event resets the timer to `interval`
+seconds from now. The handler fires once the events have been quiet for a full
+`interval` — anchored to the **last** event.
+
+Use leading when you want to respond promptly to the start of an action.
+Use trailing when you want to respond only after a burst has fully settled.
+
+### Handler signature
+
+The handler receives **no arguments**:
+
+```lua
+handler = function()
+    -- No event name, no payload.
+    MyAddon:Refresh()
+end
+```
+
+A bucket may coalesce many events, or events of different types. There is no
+meaningful single payload to aggregate and pass; the state you need is already
+in your addon's data model by the time the handler fires.
+
+### The handle: `:IsPending()` and `:Cancel()`
+
+`:RegisterBucket` returns a handle object:
+
+```lua
+local handle = events:RegisterBucket({ ... })
+
+handle:IsPending()  -- true if a flush is scheduled and has not fired yet
+handle:Cancel()     -- cancel the pending flush and unregister all member events
+```
+
+`:Cancel()` is the bucket-level teardown. It unregisters the member events
+from the controller, cancels any pending timer, and frees the bucket's
+bookkeeping. It is idempotent: a second `:Cancel()` — or `:Cancel()` after
+the controller's `:Destroy()` — is a no-op. Once cancelled, the event slots
+are free and can be re-registered.
+
+`:IsPending()` is a pure read: it returns `true` if a flush timer is running,
+`false` otherwise (after the handler fires, after `:Cancel()`, or on a
+destroyed controller). No side effects.
+
+### Teardown
+
+A bucket's member events are removed by either path:
+
+- `handle:Cancel()` — removes this bucket only; the rest of the controller is
+  unchanged.
+- `controller:Destroy()` — removes all registrations on the controller,
+  cancels every pending flush, and marks the controller destroyed. You do not
+  need to call `:Cancel()` first.
+
+A bucket owns its member events exclusively. Calling
+`controller:Unregister(event)` on an event that belongs to a bucket is
+rejected. To remove a single event from a bucket, cancel the whole bucket with
+`handle:Cancel()` and re-register the events you still need.
+
+### Multi-event example
+
+Coalescing several related events into one trailing-edge refresh:
+
+```lua
+local handle = events:RegisterBucket({
+    events   = { "BAG_UPDATE", "ITEM_LOCK_CHANGED", "UNIT_INVENTORY_CHANGED" },
+    interval = 0.25,
+    edge     = "trailing",
+    handler  = function() MyAddon:RefreshInventory() end,
+})
+```
+
+Any of the three events opens or extends the trailing window. The handler
+fires once, after inventory changes go quiet for 0.25 seconds.
+
+### When to use `RegisterBucket` vs `BAG_UPDATE_DELAYED`
+
+`BAG_UPDATE_DELAYED` is a Blizzard event that fires once after a bag-update
+burst settles — a semantic signal from the game engine, not a timer
+approximation. If you are reacting specifically to bag state changes, prefer
+`BAG_UPDATE_DELAYED`; it requires no timer and no interval to tune.
+
+`RegisterBucket` is useful when:
+
+- The event you care about has no `_DELAYED` equivalent.
+- You need to coalesce several events together under a single window.
+- You need the trailing-edge shape on an event that fires rapidly.
+- You need explicit control over the window length.
+
+---
+
+## 6. Querying and removing
 
 ```lua
 events:IsRegistered("PLAYER_LOGIN")   -- boolean; no side effects
@@ -253,7 +390,7 @@ handler table.
 
 ---
 
-## 6. Tearing down: `controller:Destroy()`
+## 7. Tearing down: `controller:Destroy()`
 
 ```lua
 events:Destroy()
@@ -271,7 +408,7 @@ release builds refuse), so a destroyed controller can never quietly half-work.
 
 ---
 
-## 7. A worked example: a feature you can toggle
+## 8. A worked example: a feature you can toggle
 
 A controller's register/unregister pair is exactly what a feature with an on/off
 switch wants: it registers its events when enabled and drops them when disabled,
@@ -302,7 +439,7 @@ Toggling repeatedly is safe: `:UnregisterAll` clears the live set, and the next
 
 ---
 
-## 8. The escape hatch: `controller:GetNativeHandles()`
+## 9. The escape hatch: `controller:GetNativeHandles()`
 
 When you need to do something Foundry.Events does not wrap, drop to the raw
 Blizzard surface without removing the controller. `GetNativeHandles` returns the
@@ -328,7 +465,7 @@ refuses like every other post-Destroy call.
 
 ---
 
-## 9. Migrating from AceEvent-3.0
+## 10. Migrating from AceEvent-3.0
 
 > **Scope: this covers AceEvent's event registration only.** AceEvent-3.0 also
 > provides a message bus (`RegisterMessage` / `SendMessage` /
@@ -443,16 +580,16 @@ the two reactions into one handler, or give the second one its own controller,
 
 ---
 
-## 10. What Foundry.Events does not do
+## 11. What Foundry.Events does not do
 
 - It does not provide a messaging or callback bus. There is no
   `SendMessage`/`RegisterMessage` equivalent for inter-module communication;
   that stays your addon's own concern (see the scope note in §9).
 - It does not filter chat messages. Chat-message filtering is a separate Blizzard
   API and is out of scope.
-- It does not throttle, coalesce, debounce, or bucket event delivery. Each
-  registered event calls your handler every time it fires; rate control is the
-  consumer's responsibility.
+- `:Register`, `:RegisterUnit`, and `:RegisterOnce` call your handler every
+  time the event fires; rate control for those is the consumer's
+  responsibility. For burst coalescing, see `:RegisterBucket` (§5).
 - It does not fan one event out to multiple handlers on a single controller. One
   handler per event; compose fan-out yourself or use multiple controllers (§4.5).
 - It does not silently attach methods onto your addon object. The controller is a
