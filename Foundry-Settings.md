@@ -81,7 +81,8 @@ Validation order:
 1. `title` — must be a non-empty string.
 2. `frame` — must be a table that has `GetObjectType` (i.e. a real WoW frame).
 3. `parent` — if supplied, must be a live (non-destroyed) Foundry.Settings controller; nil is also accepted.
-4. Duplicate-key check — if the resolved `name` (defaulting to `title`) already belongs to a live controller, the call is refused.
+4. `name` — if explicitly supplied, must be a non-empty string; omitting it defaults to `title`.
+5. Duplicate-key check — if the resolved `name` (defaulting to `title`) already belongs to a live controller, the call is refused.
 
 ### Duplicate-refusal registry
 
@@ -116,12 +117,9 @@ local category, layout = Settings.RegisterCanvasLayoutCategory(frame, title)
 Settings.RegisterAddOnCategory(category)
 ```
 
-`Settings.RegisterAddOnCategory` is called **once for the root only**. The
-`layout` return value is discarded by Foundry and is **not** stored on the
-controller or exposed via `:GetNativeHandles()`. If you need the `layout` anchor
-(for pinning controls to the canvas), call `Settings.RegisterCanvasLayoutCategory`
-yourself and capture its return values directly — Foundry.Settings does not
-surface this. The layout anchor pattern is outside Foundry.Settings' scope.
+`Settings.RegisterAddOnCategory` is called **once for the root only**. Both
+`category` and `layout` are stored on the controller and are accessible via
+`:GetNativeHandles()` as `handles.category` and `handles.layout`.
 
 For a child controller (`parent` is a live Settings controller):
 
@@ -214,13 +212,13 @@ corrupt controller state. The Blizzard objects inside are live references.
 | `category` | The Blizzard category or subcategory object (modern); nil on legacy. |
 | `categoryID` | `category:GetID()` as a number (modern); nil on legacy. |
 | `mode` | `"settings"` (modern path) or `"interface-options"` (legacy path). |
+| `layout` | The layout anchor returned by `RegisterCanvasLayoutCategory` (modern); nil on legacy. |
 
 Use this when you need to reach a Blizzard object Foundry.Settings does not
 wrap — for example to hand the `category` to another API that expects it
-directly. Note: the `layout` anchor returned by `RegisterCanvasLayoutCategory`
-is discarded by Foundry and is not reachable through this method; see §8 and
-§3 for the correct approach to that case. Called on a destroyed controller,
-`:GetNativeHandles` refuses like every other post-Destroy call and returns nil.
+directly, or to use the `layout` anchor for pinning controls to the canvas.
+Called on a destroyed controller, `:GetNativeHandles` refuses like every other
+post-Destroy call and returns nil.
 
 ### `:Destroy()`
 
@@ -402,13 +400,6 @@ sidebar. On legacy clients (see the §3.1 note in §3), it appears as a sibling.
   or auto-generate controls from a config definition. If you use AceConfig-3.0,
   keep using it; Foundry.Settings can co-exist (you would pass your AceConfig
   panel frame to `:New`, not replace AceConfig).
-- **The `layout` / `subcategoryLayout` anchor objects.** `Settings.RegisterCanvasLayoutCategory`
-  returns two values: `category, layout`. Foundry stores `category` and discards
-  `layout`. The `layout` anchor is not held by the controller and cannot be
-  reached through `:GetNativeHandles()`. If you need the layout anchor (for
-  pinning controls to the canvas), call `Settings.RegisterCanvasLayoutCategory`
-  yourself and capture both return values directly — or file a feature request
-  to have Foundry.Settings expose this.
 - **Silent fallback.** If neither `Settings.*` nor `InterfaceOptions_AddCategory`
   is present, Foundry refuses loudly rather than registering nothing silently.
 
@@ -425,6 +416,7 @@ local handles = settings:GetNativeHandles()
 -- handles.category    == the Blizzard category/subcategory object (nil on legacy)
 -- handles.categoryID  == category:GetID() as a number (nil on legacy)
 -- handles.mode        == "settings" or "interface-options"
+-- handles.layout      == the layout anchor from RegisterCanvasLayoutCategory (nil on legacy)
 ```
 
 The returned table is a **fresh table** on every call. Mutating it does not
