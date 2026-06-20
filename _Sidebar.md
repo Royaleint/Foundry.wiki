@@ -2,6 +2,11 @@
 
 [[Getting-Started|Getting Started]]
 
+**Guides**
+
+[[Ace-to-Foundry-Migration|Ace to Foundry Migration]]
+[[Packaging-Foundry|Packaging Foundry]]
+
 **Modules**
 
 [[Foundry-Commands|Commands]]
@@ -10,8 +15,3 @@
 [[Foundry-DB|DB]]
 [[Foundry-List|List]]
 [[Foundry-Settings|Settings]]
-
-**Guides**
-
-[[Ace-to-Foundry-Migration|Ace to Foundry Migration]]
-[[Packaging-Foundry|Packaging Foundry]]
