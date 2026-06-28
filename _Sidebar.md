@@ -15,3 +15,4 @@
 [[Foundry-DB|DB]]
 [[Foundry-List|List]]
 [[Foundry-Settings|Settings]]
+[[Foundry-Tooltip|Tooltip]]
