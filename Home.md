@@ -6,7 +6,7 @@ If you've built an addon before, you've probably used Ace3. Foundry isn't trying
 
 That's the gap Foundry fills. It wraps the modern Blizzard stuff so you write a few clean lines instead of a verbose mess but it never hides the real Blizzard objects from you. There's always a way to reach underneath and grab the raw thing when you need to. You're saving yourself typing, not giving up control.
 
-Right now it handles the everyday stuff: slash commands, game events, addon startup/login, saved settings (and it reads your existing AceDB save files as-is, so switching doesn't nuke anyone's settings), Blizzard's scrolling lists, and your addon's options panel. Menus and tooltips are next.
+Right now it handles the everyday stuff: slash commands, game events, addon startup/login, saved settings (and it reads your existing AceDB save files as-is, so switching doesn't nuke anyone's settings), Blizzard's scrolling lists, your addon's options panel, and tooltip hooks. Menus are next.
 
 The best part is you don't have to commit to anything. Grab one piece, keep using Ace3 for everything else, and add more whenever you feel like it. And if there's some Blizzard API you wish was easier to use, tell me that's literally how every module so far got added. You bring an addon and a thing you want made simpler, and that's enough.
 
@@ -30,7 +30,7 @@ Each module is self-contained: declare `## Dependencies: Foundry-1.0` and use on
 | **DB** | Saved data — Blizzard's `SavedVariables` persistence | Available | [Foundry.DB](Foundry-DB) |
 | **List** | Scrolling lists — Blizzard's `ScrollBox` system (`ScrollBoxListView`, `DataProvider`, `ScrollUtil`) | Available | [Foundry.List](Foundry-List) |
 | **Settings** | Options panel — Blizzard's `Settings` registration API (`RegisterCanvasLayoutCategory`, `RegisterAddOnCategory`) | Available | [Foundry.Settings](Foundry-Settings) |
-| **Tooltip** | Tooltip hooks — the modern `TooltipDataProcessor` system | Planned | — |
+| **Tooltip** | Tooltip hooks — the modern `TooltipDataProcessor` system | Available | [Foundry.Tooltip](Foundry-Tooltip) |
 | **Menu** | Context menus — the modern `Blizzard_Menu` / `MenuUtil` system | Planned | — |
 
 ## Accessing Foundry at runtime
@@ -46,6 +46,6 @@ Foundry on its own does nothing — it only runs when an addon depends on it.
 
 ## Roadmap
 
-Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. **Commands**, **Events**, **Lifecycle**, **DB**, **List**, and **Settings** are available now (consumers: Homestead and BawrSpam). The remaining modules — Tooltip and Menu — are planned and ship as their consumers exercise them.
+Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. **Commands**, **Events**, **Lifecycle**, **DB**, **List**, **Settings**, and **Tooltip** are available now (consumers: Homestead and BawrSpam). The remaining module — **Menu** — is planned and ships when a consumer exercises it.
 
 There are no dates here on purpose: a module ships when an addon has actually proven it, not on a schedule. To propose or pull forward a module, see [Adding new modules](https://github.com/Royaleint/Foundry/blob/main/README.md#adding-new-modules) in the README.
