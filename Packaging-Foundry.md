@@ -144,29 +144,37 @@ manifest; Foundry owns the internal file list — which is exactly why the
 
 ---
 
-## Example .pkgmeta.wago
+## Embedding Foundry As A Packager External
 
-If Foundry is pulled as an external for an embedded Wago package:
+This is the known-good `externals:` block for the BigWigs packager (the one behind
+the standard GitHub release actions and CurseForge/Wago packaging):
 
 ```yaml
 externals:
   Libs/Foundry-1.0:
     url: https://github.com/Royaleint/Foundry
-    tag: <foundry-release-tag>
-
-ignore:
-  - .git
-  - .github
-  - .wiki
-  - .worktrees
-  - Tests
-  - Dev
-  - Foundry_Dev
-  - README.md
-  - CHANGELOG.md
+    tag: v1.0.100
 ```
 
-Pin to a release tag. Do not embed a moving branch for public releases.
+Pin to a release tag (check [releases](https://github.com/Royaleint/Foundry/releases)
+for the current one). Do not embed a moving branch for public releases.
+
+Three things authors commonly trip on:
+
+- **You name the folder, not the repo.** The left-hand key (`Libs/Foundry-1.0:`)
+  is the checkout path. A default checkout of the repo would land in `Libs/Foundry`
+  (the repository is named `Foundry`, unlike Ace3 repos whose URLs end in
+  `AceLocale-3.0`-style names) — the key above is what gives you the conventional
+  folder name.
+- **The embedded folder name is cosmetic anyway.** Nothing in Foundry keys on the
+  `Libs/` subfolder name; WoW only follows the path in your TOC or `embeds.xml`,
+  and copy-sharing keys on `_G.Foundry_1_0`. `Libs/Foundry/Foundry-1.0.xml` works
+  identically if you prefer it. Only the *standalone addon* folder must be named
+  `Foundry-1.0` (see Common Gotchas below).
+- **Your zip stays clean automatically.** The packager applies Foundry's own
+  `.pkgmeta` ignore list when vendoring it as an external, so the embedded copy is
+  just `Foundry.lua`, `Foundry-1.0.xml`, `Modules/`, and `LICENSE` — the repo's
+  tests and docs never enter your package.
 
 ---
 
@@ -179,6 +187,8 @@ Pin to a release tag. Do not embed a moving branch for public releases.
 - Keep `LICENSE` with embedded Foundry copies.
 - Do not call `C_AddOns.LoadAddOn("Foundry-1.0")` from your addon to force-load
   Foundry.
-- Do not rename the standalone folder; it should be `Foundry-1.0`.
+- Do not rename the standalone folder; it should be `Foundry-1.0` (WoW's dependency
+  and load-order machinery finds the standalone addon by folder name). The embedded
+  `Libs/` subfolder name, by contrast, is cosmetic.
 - Your addon still needs its own current `## Interface` value. Foundry's TOC
   does not cover your addon.
