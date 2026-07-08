@@ -1,6 +1,6 @@
 # Foundry
 
-Foundry is a small toolkit for building WoW addons. I made it while reworking my own addons (Homestead and BawrSpam), and since the work was happening anyway, I cleaned it up so other people could use it too.
+Foundry is a small toolkit for building WoW addons. I made it while reworking my own addons (Homestead and Sift), and since the work was happening anyway, I cleaned it up so other people could use it too.
 
 If you've built an addon before, you've probably used Ace3. Foundry isn't trying to replace it, Ace3 is solid and still maintained. The thing is, Ace3 was built for an older version of WoW's API, and Blizzard has added a lot since then: a proper settings system, a new menu system, better scrolling lists, cleaner tooltip hooks. A bunch of that newer stuff either has no good library wrapping it, or the old community libraries that did have gone unmaintained. So you end up either fighting the raw Blizzard code yourself or leaning on a library nobody's touched in years.
 
@@ -46,6 +46,6 @@ Foundry on its own does nothing — it only runs when an addon depends on it.
 
 ## Roadmap
 
-Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. All eight modules — **Commands**, **Events**, **Lifecycle**, **DB**, **List**, **Settings**, **Tooltip**, and **Menu** — are now available (consumers: Homestead and BawrSpam).
+Foundry ships one module at a time, and each module is validated against a real consuming addon before it lands. All eight modules — **Commands**, **Events**, **Lifecycle**, **DB**, **List**, **Settings**, **Tooltip**, and **Menu** — are now available (consumers: Homestead and Sift).
 
 There are no dates here on purpose: a module ships when an addon has actually proven it, not on a schedule. To propose or pull forward a module, see [Adding new modules](https://github.com/Royaleint/Foundry/blob/main/README.md#adding-new-modules) in the README.

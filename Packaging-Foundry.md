@@ -81,6 +81,9 @@ MyAddon/
         Lifecycle.lua
         DB.lua
         List.lua
+        Settings.lua
+        Tooltip.lua
+        Menu.lua
 ```
 
 Your `embeds.xml` loads Foundry before your addon code. If your pinned Foundry
@@ -96,7 +99,8 @@ The manifest carries Foundry's runtime load order, so consumers do not need to
 hand-maintain the module list.
 
 Use the explicit script list only when embedding an older Foundry tag that does
-not have `Foundry-1.0.xml`:
+not have `Foundry-1.0.xml`, and match it to the module list that tag actually
+ships — the list below is the current one:
 
 ```xml
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
@@ -106,6 +110,9 @@ not have `Foundry-1.0.xml`:
   <Script file="Libs\Foundry-1.0\Modules\Lifecycle.lua"/>
   <Script file="Libs\Foundry-1.0\Modules\DB.lua"/>
   <Script file="Libs\Foundry-1.0\Modules\List.lua"/>
+  <Script file="Libs\Foundry-1.0\Modules\Settings.lua"/>
+  <Script file="Libs\Foundry-1.0\Modules\Tooltip.lua"/>
+  <Script file="Libs\Foundry-1.0\Modules\Menu.lua"/>
 </Ui>
 ```
 
@@ -125,11 +132,15 @@ Use `<Script>` for Lua files. Use `<Include>` only for XML files.
   <Script file="Modules\Lifecycle.lua"/>
   <Script file="Modules\DB.lua"/>
   <Script file="Modules\List.lua"/>
+  <Script file="Modules\Settings.lua"/>
+  <Script file="Modules\Tooltip.lua"/>
+  <Script file="Modules\Menu.lua"/>
 </Ui>
 ```
 
 Those paths are relative to the manifest's own folder. Your addon includes the
-manifest; Foundry owns the internal file list.
+manifest; Foundry owns the internal file list — which is exactly why the
+`<Include>` form above is preferred over hand-copying this list.
 
 ---
 

@@ -470,7 +470,7 @@ refuses like every other post-Destroy call.
 > **Scope: this covers AceEvent's event registration only.** AceEvent-3.0 also
 > provides a message bus (`RegisterMessage` / `SendMessage` /
 > `UnregisterMessage`) for inter-module communication. Foundry.Events does
-> **not** replace that (see §10). If your addon uses AceEvent messages, keep
+> **not** replace that (see §11). If your addon uses AceEvent messages, keep
 > AceEvent for them, use CallbackHandler-1.0 directly, or roll your own
 > dispatcher; migrating your *events* here does not migrate your *messages*.
 
@@ -584,7 +584,7 @@ the two reactions into one handler, or give the second one its own controller,
 
 - It does not provide a messaging or callback bus. There is no
   `SendMessage`/`RegisterMessage` equivalent for inter-module communication;
-  that stays your addon's own concern (see the scope note in §9).
+  that stays your addon's own concern (see the scope note in §10).
 - It does not filter chat messages. Chat-message filtering is a separate Blizzard
   API and is out of scope.
 - `:Register`, `:RegisterUnit`, and `:RegisterOnce` call your handler every

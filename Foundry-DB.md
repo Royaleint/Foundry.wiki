@@ -477,9 +477,11 @@ What `:New` does with it, in order:
    `migrate(db, storedVersion)` (where `storedVersion` may be `nil` for an
    unversioned save). On a normal return, stamp `version`. Next session, with the
    stamp current, `migrate` is not called again. (A stamp that is *present but
-   not a number* is treated as unversioned (`migrate(db, nil)` runs and the
-   stamp is overwritten), and dev builds add a loud diagnostic first, because a
-   non-number stamp also slips past the numeric downgrade check.)
+   not a number* also slips past the numeric downgrade check, so the two builds
+   split: a **release** build prints a loud diagnostic, then treats the save as
+   unversioned — `migrate(db, nil)` runs and the stamp is overwritten. A **dev**
+   build raises that diagnostic instead, halting construction *before* `migrate`
+   runs, so the author fixes the bad stamp rather than silently adopting it.)
 6. If `migrate` **raises**, the error is surfaced and **construction is
    refused**: a half-migrated database is never handed out. WoW has no
    transactional rollback, so partial writes may remain on disk, but refusing the

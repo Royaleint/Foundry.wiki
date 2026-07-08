@@ -154,9 +154,11 @@ When the player invokes a registered slash, the controller runs this sequence:
    and the registry are never reached. (Section 6.)
 2. **Empty input.** After trimming, if the input is empty, the `defaultHandler`
    runs if configured, otherwise auto help prints.
-3. **`help` is reserved.** If the input begins with `help`, auto help prints.
-   `help` is reserved at the dispatch level, so a subcommand named `help`
-   cannot be registered.
+3. **`help` is reserved.** If the input is exactly `help`, or begins with
+   `help` followed by whitespace, auto help prints (so `helpme` is *not*
+   help — it dispatches normally; the precise rule is in section 4). `help`
+   is reserved at the dispatch level, so a subcommand named `help` cannot be
+   registered.
 4. **Longest name wins.** Otherwise the controller finds the longest registered
    name that is a prefix of the input and ends on a word boundary (a space or
    the end of the string). That subcommand's handler runs, receiving everything
@@ -221,7 +223,7 @@ With developer mode off, every path is blocked uniformly: `/madev`,
 `Developer mode is off.` and nothing else. Because the guard runs before help,
 the list of developer subcommands never leaks to a player who cannot use them.
 
-This is the shape BawrSpam uses for its developer command `/bdev`: a guard that
+This is the shape Sift uses for its developer command `/bdev`: a guard that
 checks developer mode and blocks every path, help included, when it is off, so
 the developer subcommands stay invisible to a normal player.
 
