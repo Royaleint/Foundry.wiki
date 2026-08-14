@@ -17,7 +17,7 @@ decide how Foundry is delivered.
 Use `OptionalDeps`, not `Dependencies`, in your addon `.toc`:
 
 ```toc
-## Interface: 120007
+## Interface: 120100
 ## Title: MyAddon
 ## Version: @project-version@
 ## OptionalDeps: Foundry-1.0
