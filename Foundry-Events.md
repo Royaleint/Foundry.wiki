@@ -205,6 +205,26 @@ and refuse; the call returns nothing either way). `event` must be a non-empty st
 leaves both the controller's table and the native frame's registration set
 exactly as they were.
 
+### Invalid event names
+
+`:Register`, `:RegisterUnit`, `:RegisterOnce`, and `:RegisterBucket` all check
+the event name against the client's own event list before touching the native
+frame, on a client that exposes `C_EventUtils.IsEventValid`. This is how
+Foundry catches a retired or renamed event name before it ever reaches
+`RegisterEvent`.
+
+An event name the check rejects is refused the same way as any other bad
+input: a development build raises a clear Lua error naming the event; a
+packaged release build prints that same message instead of throwing, and the
+registration simply does not happen. Either way nothing is half-registered:
+the handler is not stored and the native frame is untouched, consistent with
+the atomic validation described above.
+
+On a client that does not expose `C_EventUtils.IsEventValid`, this check is
+skipped and Foundry falls back to native behavior: an unrecognized event name
+reaches the native register call directly, which is where it would have
+errored anyway.
+
 ### 4.5 Patterns for a multi-module addon
 
 Because a controller holds one handler per event, several feature modules that
@@ -266,6 +286,11 @@ window.
 `interval` is the window length in seconds. A finite positive number is
 required. Zero, `NaN`, and `math.huge` are all rejected — they would schedule
 a flush that never sensibly fires, silently dropping coalesced events.
+
+Every member event is also checked against the client's event list before any
+of them registers, the same invalid-event-name check described in §4: an
+unrecognized event name in the list refuses the whole bucket, atomically,
+before any member is registered.
 
 ### Leading vs trailing edge
 

@@ -13,6 +13,11 @@ This page explains the native slash system first, then why a registry helps
 once an addon grows past a handful of subcommands, then the Foundry.Commands
 API with worked examples, and finally how to migrate from AceConsole-3.0.
 
+> **API version:** Foundry.Commands is API version 2. Assert it with
+> `F:RequireModule("Commands", 2)` if your addon needs the module present at a
+> minimum version. (This is the module's version; the library as a whole is
+> `F.API_VERSION`.)
+
 ---
 
 ## 1. Slash commands in WoW: the native primitive
@@ -95,6 +100,7 @@ mixing methods onto your addon object the way some libraries do.
 | `guard` | function | no | A pre dispatch check. See section 6. |
 | `printer` | function | no | How the controller prints to chat. Defaults to the default chat frame. See section 7. |
 | `unknownMessage` | string or function | no | The message shown when no subcommand matches. It is the entire unknown-command output (the command list is not appended); include a hint like `type /x help` here to point users at the list. A function receives the input and returns the (e.g. localized) string; a string is printed as-is. Defaults to the English `Unknown command: <input>`. |
+| `restrictionNotice` | boolean | no | Opt in to a one-line chat notice printed just before an addon restriction (combat, an encounter, a challenge mode, a PvP match, the map, or chat) activates. Off by default: a controller that does not set this gets no extra frame and no unsolicited chat output. See section 6.2. |
 
 `:New` validates everything before it touches a global, and **refuses on a
 slash-name collision**: if `SlashCmdList[NAME]` or any `SLASH_<NAME>n` global is
@@ -226,6 +232,57 @@ the list of developer subcommands never leaks to a player who cannot use them.
 This is the shape Sift uses for its developer command `/bdev`: a guard that
 checks developer mode and blocks every path, help included, when it is off, so
 the developer subcommands stay invisible to a normal player.
+
+### 6.1 The built-in guard: `Commands.Guards.NotRestricted`
+
+Foundry ships one guard so you do not have to write it yourself: a check
+against the game's own addon-restriction state.
+
+```lua
+local cmd = F.Commands:New({
+    name  = "MyAddon",
+    slashes = { "/myaddon" },
+    guard = F.Commands.Guards.NotRestricted,
+})
+```
+
+`NotRestricted` checks whether the client currently reports an active addon
+restriction (combat, an encounter, a challenge mode, a PvP match, the map,
+or chat) and blocks the command while one is active, printing "Commands
+are unavailable while &lt;restriction&gt; restrictions are active." On a client
+new enough to expose the restriction-state API, that is exactly what it
+checks. On an older client without it, `NotRestricted` falls back to a plain
+combat-lockdown check and prints "Commands are unavailable while combat
+restrictions are active." Either way, it is a drop-in `guard`; you do not need
+to write your own combat check anymore.
+
+### 6.2 The restriction notice: `restrictionNotice`
+
+`NotRestricted` blocks a command once a restriction is already active. If you
+also want players warned a moment *before* that happens, opt in to
+`restrictionNotice` on `Commands:New`:
+
+```lua
+local cmd = F.Commands:New({
+    name  = "MyAddon",
+    slashes = { "/myaddon" },
+    guard = F.Commands.Guards.NotRestricted,
+    restrictionNotice = true,
+})
+```
+
+With `restrictionNotice = true`, on a client that exposes the restriction
+event, the controller prints one line, "Commands are about to be paused while
+&lt;restriction&gt; restrictions activate.", just before that restriction takes
+effect. This is independent of the guard: the notice is driven by its own
+setting, so a controller can opt in to the notice without using
+`NotRestricted` at all, and using `NotRestricted` does not turn the notice on
+by itself. Leave `restrictionNotice` unset (the default) and a controller
+gets no extra listening frame and no unsolicited chat output.
+
+Both messages are fixed English. Unlike `unknownMessage` and `help`, there is
+no override for them; a localized addon that needs its own wording writes its
+own guard instead of using `NotRestricted`.
 
 ---
 

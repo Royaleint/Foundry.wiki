@@ -16,8 +16,8 @@ between sessions), then why a settings layer helps once an addon has defaults
 and migrations to manage, then the Foundry.DB API with worked examples, and
 finally how to migrate from AceDB-3.0.
 
-> **API version:** Foundry.DB is API version 1. Assert it with
-> `F:RequireModule("DB", 1)` if your addon needs the module present at a minimum
+> **API version:** Foundry.DB is API version 2. Assert it with
+> `F:RequireModule("DB", 2)` if your addon needs the module present at a minimum
 > version. (This is the module's version; the library as a whole is
 > `F.API_VERSION`.) `F:RequireModule` raises in **both** dev and release builds
 > if the module is missing or too old, because an addon that needs DB cannot
@@ -378,6 +378,48 @@ covers migrations registered through `schema` (section 8); if you run your own
 ad-hoc migrations after `:New`, those are your code's responsibility, not part
 of the ready guarantee. The hook will never claim work Foundry did not do.
 
+### Reporting a failed save: `db:OnSavedVariablesTooLarge`
+
+WoW can decline to save an addon's SavedVariables at all if the file has grown
+too large. Before Foundry.DB, that condition was silent: the client dropped
+the save and your addon never found out. `db:OnSavedVariablesTooLarge`
+registers a handler that is told when this happens to *this database's* addon:
+
+```lua
+db:OnSavedVariablesTooLarge(function(db, addonName, svName)
+    -- called when the client refused to save `addonName`'s SavedVariables
+    MyAddon:LogSizeWarning(svName)
+end)
+```
+
+The handler receives `(db, addonName, svName)`: the database controller, your
+addon's TOC name, and this database's own SavedVariables global name. You
+may register more than one handler on the same database; there is no
+one-handler limit here, and every registered handler runs.
+
+The client's warning names only the addon, not a specific global. An addon
+that owns two databases sees both handlers called, each with its own
+`svName`; the report does not identify which global was the large one.
+
+**This is a report, not a rescue.** The warning arrives at the very end of the
+session, after the client has already decided it cannot write the file. By
+the time your handler runs, that save is already lost; there is nothing your
+handler can do to make the client accept it after the fact. Use the handler to
+record the failure, warn the player for next time, or trim data proactively
+before it happens again, not to try to save the data a different way in the
+moment.
+
+**One handler's error does not stop another's.** If two databases belonging to
+the same addon both register handlers, or a single database has more than
+one, an error in one handler is captured and the rest still run; the failure
+is surfaced once afterward rather than aborting the fan-out partway through,
+the same continue-on-error approach the rest of Foundry uses for shared
+signals.
+
+Registering a handler on a destroyed controller is refused like any other
+method call on a destroyed controller (section 7): raised in a dev build,
+printed and refused in a release build.
+
 ---
 
 ## 7. Error behavior: dev vs release
@@ -541,7 +583,7 @@ end
 local F = _G.Foundry_1_0
 
 function MyAddon:OnInitialize()
-    F:RequireModule("DB", 1)                      -- refuse to start if DB is missing/old
+    F:RequireModule("DB", 2)                      -- refuse to start if DB is missing/old
     self.db = F.DB:New({
         name           = "MyAddon",
         sv             = "MyAddonDB",
@@ -592,7 +634,7 @@ stub, never a `nil` that flows onward, never a fabricated empty table.
   untouched; Foundry just does not surface it as a section.)
 - **No callbacks.** No `RegisterCallback` / `UnregisterCallback`, none of the
   eight profile/database callback events. There is no `OnDatabaseShutdown`;
-  Foundry.DB fires no hooks of its own at logout. No CallbackHandler dependency.
+  Foundry.DB fires no hooks of its own at logout, apart from the size report in section 6. No CallbackHandler dependency.
 - **No namespaces.** `RegisterNamespace` / `GetNamespace` are not implemented;
   `sv.namespaces` content in a file round-trips untouched.
 - **No post-construction defaults API.** `RegisterDefaults` after `:New` is not
@@ -636,7 +678,7 @@ local handles = db:GetNativeHandles()
 `GetNativeHandles` returns the live `sv` root (which is your own saved data, not
 any Blizzard object) alongside read-only snapshots of Foundry's internal state.
 Mutating a snapshot changes nothing live. **There is no `frame` field:**
-Foundry.DB owns no event frame. The logout strip rides Foundry.Lifecycle's shared
+`GetNativeHandles` exposes no frame. The logout strip rides Foundry.Lifecycle's shared
 frame, so if you need the logout frame itself, reach it through a
 Foundry.Lifecycle controller's own `GetNativeHandles`.
 

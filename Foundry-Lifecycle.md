@@ -7,16 +7,17 @@ Part of the [Foundry](Home) API reference.
 Foundry.Lifecycle creates your addon object and runs your startup code at the
 right moments. It is the replacement for AceAddon-3.0's addon object plus its
 `OnInitialize`/`OnEnable` callbacks: instead of mixing methods onto a table a
-library hands you, you keep your own addon table and subscribe to the three
-WoW startup signals (addon loaded, player login, player logout) through a
-small controller you hold.
+library hands you, you keep your own addon table and subscribe to the WoW
+startup and pre-unload signals (addon loaded, player login, player logout,
+and, where the client exposes it, the pre-unload signal that runs right
+before SavedVariables are written) through a small controller you hold.
 
 This page explains the native startup signals first, then why a controller
 helps once an addon needs to coordinate them, then the Foundry.Lifecycle API
 with worked examples, and finally how to migrate from AceAddon-3.0.
 
-> **API version:** Foundry.Lifecycle is API version 1. Assert it with
-> `F:RequireModule("Lifecycle", 1)` if your addon needs the module present at a
+> **API version:** Foundry.Lifecycle is API version 2. Assert it with
+> `F:RequireModule("Lifecycle", 2)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
 > `F.API_VERSION`.)
 
@@ -74,9 +75,9 @@ the event branching. Crucially:
 
 - **It adopts your existing addon table.** It does not create a new object for
   you and it never writes anything into the table you give it.
-- **It is honest about what each hook means.** The three hooks are named for the
-  raw signals they bridge (addon loaded, login, logout) and nothing more (see
-  section 4).
+- **It is honest about what each hook means.** The hooks are named for the raw
+  signals they bridge (addon loaded, login, logout, and pre-unload) and nothing
+  more (see section 4).
 
 Reach for Foundry.Lifecycle when an addon has real startup structure to
 coordinate, and use the native signals directly when it does not.
@@ -121,9 +122,9 @@ adding the first.
 
 ---
 
-## 4. The three phase hooks
+## 4. The four phase hooks
 
-A controller exposes one hook per startup signal. Each is **one-shot**: it fires
+A controller exposes one hook per signal. Each is **one-shot**: it fires
 exactly once, then never again.
 
 ```lua
@@ -139,6 +140,11 @@ lifecycle:OnLogin(function(self)
     self:BuildUI()
 end)
 
+lifecycle:OnUnloading(function(self, closingClient)
+    -- self == MyAddon; runs just before SavedVariables are written
+    self:FlushBeforeUnload(closingClient)
+end)
+
 lifecycle:OnLogout(function(self)
     -- self == MyAddon; last chance to persist state
     self:Flush()
@@ -149,6 +155,7 @@ end)
 |---|---|
 | `:OnAddonLoaded(handler)` | The game has loaded this addon's files and SavedVariables (the `ADDON_LOADED` signal for `addonName`). Use it for anything that needs your saved data but not the game world. |
 | `:OnLogin(handler)` | The player has logged in and the world is available (the `PLAYER_LOGIN` signal). Use it for UI construction and anything that reads game state. |
+| `:OnUnloading(handler)` | The client is about to unload every addon, before SavedVariables are written (the `ADDONS_UNLOADING` signal, on clients that expose it). Use it for last-moment work that has to happen before the save. See 4.1 for the details. |
 | `:OnLogout(handler)` | The player is leaving the world (the `PLAYER_LOGOUT` signal). Use it to persist anything not already saved. |
 
 **Handler signature.** Each handler is called as `handler(owner)`: your adopted
@@ -156,11 +163,13 @@ table is passed straight back, so a method-form handler receives it as `self`,
 the same way AceAddon's `OnInitialize`/`OnEnable` receive `self`. The underlying
 frame is never passed to you, and the raw event payloads are not forwarded; if
 you need them, register the native event yourself (or use Foundry.Events).
+`:OnUnloading` is the one exception: its handler receives a second argument,
+`handler(owner, closingClient)` (see 4.1).
 
 **One hook per phase.** Registering a second handler for a phase that already
 has one is a developer error: it is rejected loudly rather than silently
 replacing or stacking the first. One controller means one addon-loaded handler,
-one login handler, one logout handler.
+one login handler, one unloading handler, one logout handler.
 
 **The one-hook rule holds for the controller's whole life.** Registering a
 second handler for a phase is rejected even *after* that phase has already fired.
@@ -169,9 +178,58 @@ time after its signal has passed is a different thing and is fine: a first
 `:OnLogin` registered after login fires immediately via catch-up, section 5.
 That is a first registration, not a second.)
 
+### 4.1 OnUnloading: the pre-unload signal
+
+`ADDONS_UNLOADING` is the game's signal that every addon is about to be torn
+down and its SavedVariables written to disk. It exists on clients recent
+enough to expose it; older clients do not fire it at all, and `:OnUnloading`
+degrades gracefully there (see below).
+
+**What `closingClient` tells you.** The handler's second argument is a
+boolean. It is `true` when the whole game client is exiting (the player is
+quitting the application), and `false` when the session is merely ending.
+`closingClient` distinguishes a full client exit from every other unload. It
+does not tell you which kind of unload you are in, so do not use it to tell a
+`/reload` from an ordinary logout.
+
+**Handlers run in registration order.** This is different from `:OnLogin` and
+`:OnLogout`, where Lifecycle makes no promise about the order two different
+addons' handlers run. Unloading handlers fire in the order their controllers
+registered `:OnUnloading`, first registered, first run.
+
+**One hook per controller.** Exactly like the other three phases, registering
+a second `:OnUnloading` handler on the same controller is rejected as a
+developer error naming the addon and stating the one-hook-per-phase rule, and
+the first handler is left in place.
+
+**Availability.** `:OnUnloading` can be registered on any client. On one that
+does not expose a valid `ADDONS_UNLOADING` event, registration still succeeds,
+but the hook simply never fires; no error is raised, because there is no
+signal to hook. There is no supported way to ask in advance whether *this
+client* will ever fire `ADDONS_UNLOADING`; write your handler so that not
+firing is a safe outcome, the same way you would for any optional signal.
+
+**No ordering against `OnLogout`.** Lifecycle makes no promise about whether
+`OnUnloading` fires before, after, or interleaved with `OnLogout` across
+addons. Treat them as two independent signals that both happen to occur at
+the end of a session; do not build logic that depends on one having already
+run relative to the other.
+
+**No catch-up.** Unlike `:OnLogin`, there is no "already happened" case to
+catch up to: `ADDONS_UNLOADING` only ever fires once, live, at the real end of
+a session, so registering `:OnUnloading` always means waiting for that live
+signal.
+
+**Destroyed controllers.** Calling `:OnUnloading` on a controller that has
+already been `Destroy`ed is refused, the same as every other method (section
+8). Calling `Destroy` on a controller that already registered `:OnUnloading`
+removes it from the pending list, so a destroyed controller's unloading
+handler will not fire even if the client later reports `ADDONS_UNLOADING`
+(section 8).
+
 ### Why there is no "ready" hook (yet)
 
-These three hooks are **raw signals and nothing more**. `:OnAddonLoaded` means
+These four hooks are **raw signals and nothing more**. `:OnAddonLoaded` means
 "the `ADDON_LOADED` event fired"; it does **not** promise that a settings
 store has been created, defaults filled in, or migrations run. That richer
 "everything is initialized and ready" guarantee is a real thing addons want, but
@@ -179,7 +237,7 @@ it cannot honestly exist until Foundry ships the database layer that provides
 it. Naming a hook `ready` today would be a name that implies a guarantee
 Foundry does not yet carry, so it is deliberately absent. When the database
 module lands, a guaranteed-ready hook layers on top of these signals, and these
-three stay exactly what they say they are.
+four stay exactly what they say they are.
 
 ---
 
@@ -273,17 +331,19 @@ lifecycle:Destroy()   -- opt this owner out of all remaining phases
 `Destroy` unsubscribes the owner from **every remaining phase** and releases the
 controller's references. After `Destroy`:
 
-- A pending addon-loaded, login, or logout for this owner will **not** fire.
+- A pending addon-loaded, login, unloading, or logout for this owner will
+  **not** fire.
 - The owner's `addonName` is released, so a later `:New` for that name is
   allowed again (see section 9).
 - Every method on the destroyed controller fails loudly in a development build
   and refuses with a printed message in a release build. Calling `Destroy`
   twice refuses.
 
-**`Destroy` does not fire the logout hook.** Logout is a *game* signal: the
-session ending. `Destroy` is *deliberate teardown* you initiated. Opting out
-includes opting out of logout: if you want logout cleanup to run, let the game
-fire it; do not expect `Destroy` to stand in for it.
+**`Destroy` does not fire the logout or unloading hooks.** Logout and
+pre-unload are *game* signals: the session ending. `Destroy` is *deliberate
+teardown* you initiated. Opting out includes opting out of both: if you want
+logout or pre-unload cleanup to run, let the game fire it; do not expect
+`Destroy` to stand in for either.
 
 The shared startup frame is library state and is never torn down by a single
 controller's `Destroy`; it stays alive for the session and simply stops
@@ -385,11 +445,14 @@ equivalent for.
 
 ## 11. What Foundry.Lifecycle does not do
 
-- **No "ready" hook.** The three hooks are raw signals. A settings/database-ready
+- **No "ready" hook.** The four hooks are raw signals. A settings/database-ready
   guarantee is a future addition once the database layer exists (section 4).
 - **No ordering between addons.** Lifecycle promises nothing about the order two
   *different* addons' login or logout hooks run. If your own modules need to be
-  ordered, keep orchestrating them yourself inside your hook.
+  ordered, keep orchestrating them yourself inside your hook. Unloading is the
+  one exception: unloading handlers run in registration order (section 4.1).
+- **No ordering between `OnUnloading` and `OnLogout`.** The two are independent
+  signals; Lifecycle does not promise which fires first (section 4.1).
 - **No manual disable/enable.** It provides no AceAddon-style runtime
   `:Disable()`/`:Enable()` trigger. Subscribing to logout is for session-end
   persistence, not a stand-in for manual disable.
