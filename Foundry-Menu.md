@@ -487,3 +487,32 @@ workaround on top of the escape hatch.
 
 Called on a destroyed controller, `:GetNativeHandles` raises a dev error and
 returns nil — the same refusal as every other post-Destroy method call.
+
+---
+
+## 10. Extending Blizzard-owned tagged menus
+
+Foundry.Menu's controller API (`:CreateContextMenu`, `:SetupDropdown`) is for
+menus your addon owns and builds from scratch. To extend a menu Blizzard owns
+instead, such as a world map filter dropdown, use the raw
+`Menu.ModifyMenu(tag, callback)` global directly; a controller's
+`:GetNativeHandles()` hands back the raw `Menu` table for exactly this case,
+and Foundry.Menu has no separate wrapper for it.
+
+Two disciplines apply.
+
+First, **register once per tag from your own idempotent init path**: a
+second registration for the same tag adds an independent duplicate callback
+rather than replacing the first, and if that tag's menu was already built
+this session, the duplicate's section appears immediately, appended after
+the first.
+
+Second, **read live state from inside the callback body**: Blizzard fires
+the callback every time it builds that tagged menu's description (every
+open, plus some dropdown refreshes), and also once immediately at
+registration if the tag was already built this session.
+
+Tag names are addon-facing string identifiers; Blizzard documents the
+UnitPopup convention (`MENU_UNIT_<UNIT_TYPE>`) in its own implementation
+guide, and any tag can be discovered at runtime via the EventTrace
+`Menu.OpenMenuTag` event or `Menu.PrintOpenMenuTags()`.

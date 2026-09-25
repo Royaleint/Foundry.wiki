@@ -23,6 +23,11 @@ finally how to migrate from AceDB-3.0.
 > if the module is missing or too old, because an addon that needs DB cannot
 > safely start without it.
 
+> **Load order.** Foundry.DB requires Foundry.Events and Foundry.Lifecycle to
+> be loaded first; both are hard load-time dependencies and DB refuses to load
+> without either. Loading through `Foundry-1.0.xml` gets the order right; if
+> you list Foundry's files by hand, keep Events and Lifecycle ahead of DB.
+
 > **One sentence of caution up front.** Save-file bugs are silent: a user's
 > data is gone before anyone notices. Foundry.DB is built to that fact: where it
 > cannot do something safely, it **refuses loudly and changes nothing on disk**,
