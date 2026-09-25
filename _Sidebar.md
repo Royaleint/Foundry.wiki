@@ -17,3 +17,4 @@
 [[Foundry-Settings|Settings]]
 [[Foundry-Tooltip|Tooltip]]
 [[Foundry-Menu|Menu]]
+[[Foundry-Window|Window]]
