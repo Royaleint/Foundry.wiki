@@ -16,8 +16,8 @@ This page explains the native startup signals first, then why a controller
 helps once an addon needs to coordinate them, then the Foundry.Lifecycle API
 with worked examples, and finally how to migrate from AceAddon-3.0.
 
-> **API version:** Foundry.Lifecycle is API version 2. Assert it with
-> `F:RequireModule("Lifecycle", 2)` if your addon needs the module present at a
+> **API version:** Foundry.Lifecycle is API version 3. Assert it with
+> `F:RequireModule("Lifecycle", 3)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
 > `F.API_VERSION`.)
 
@@ -76,8 +76,10 @@ the event branching. Crucially:
 - **It adopts your existing addon table.** It does not create a new object for
   you and it never writes anything into the table you give it.
 - **It is honest about what each hook means.** The hooks are named for the raw
-  signals they bridge (addon loaded, login, logout, and pre-unload) and nothing
-  more (see section 4).
+  signals they bridge (addon loaded, login, logout, and pre-unload) and
+  promise nothing beyond that signal having happened; addon-loaded and login
+  can fire later than their native event if the character's identity was not
+  yet resolved when it fired (see section 4).
 
 Reach for Foundry.Lifecycle when an addon has real startup structure to
 coordinate, and use the native signals directly when it does not.
@@ -230,14 +232,37 @@ handler will not fire even if the client later reports `ADDONS_UNLOADING`
 ### Why there is no "ready" hook (yet)
 
 These four hooks are **raw signals and nothing more**. `:OnAddonLoaded` means
-"the `ADDON_LOADED` event fired"; it does **not** promise that a settings
-store has been created, defaults filled in, or migrations run. That richer
+"your addon's `ADDON_LOADED` fired and the character's name and realm are
+known" (see "Addon-loaded can wait for the character's identity" below); it
+does **not** promise that a settings store has been created, defaults filled
+in, or migrations run. That richer
 "everything is initialized and ready" guarantee is a real thing addons want, but
 it cannot honestly exist until Foundry ships the database layer that provides
 it. Naming a hook `ready` today would be a name that implies a guarantee
 Foundry does not yet carry, so it is deliberately absent. When the database
 module lands, a guaranteed-ready hook layers on top of these signals, and these
 four stay exactly what they say they are.
+
+### Addon-loaded can wait for the character's identity
+
+On some clients, `ADDON_LOADED` (and even `PLAYER_ENTERING_WORLD`) can fire
+before the client has resolved the player's own name and realm; a fresh
+client session can log in with that identity still unresolved for a moment.
+`:OnAddonLoaded` fires at the real `ADDON_LOADED` when identity is already
+known there, which is the case on a normal login or a `/reload`. When it is
+not, Lifecycle holds your handler rather than firing it over a placeholder
+name, and releases it once the name and realm resolve (after combat ends,
+if you log in mid-fight), always before `:OnLogin`. A newly-loaded addon
+that arrives while another is still waiting joins the wait too, so none of
+them runs ahead of an addon already waiting. You do not opt into this: it is
+automatic, and
+wherever identity is already resolved at `ADDON_LOADED`, nothing is held,
+no extra events are registered, and no timer runs.
+
+If the session ends while your addon is still held (the player logs out
+before the name and realm ever resolve), your `:OnUnloading` and `:OnLogout`
+handlers do not run either: your addon-loaded and login handlers never ran,
+so there is nothing to wind down.
 
 ---
 
@@ -259,7 +284,10 @@ differ deliberately in how they treat a signal that is already in the past:
   already fired, your handler runs **immediately**, right then. You never miss
   login by being late. (This is the honest replacement for the old "wait a
   second and retry" pattern some addons hand-roll: there is nothing to retry,
-  because a late registration catches up on its own.)
+  because a late registration catches up on its own.) Login can also wait: if
+  `PLAYER_LOGIN` fires while your addon-loaded phase is still held for the
+  character's identity (see the note above), your login handler waits too,
+  and both fire together once identity resolves.
 - **A missed addon-loaded does NOT replay.** `ADDON_LOADED` is a single moment
   in the past. If you register `:OnAddonLoaded` for an addon that is **already
   loaded**, the catch-up still fires your handler (your saved data exists, so
@@ -275,7 +303,10 @@ a moment you either observe live or observe as already past.
 > registration call. If you register `:OnLogin` after login has already fired,
 > your handler has run by the time `:OnLogin` returns; the same holds for
 > `:OnAddonLoaded` against an already-loaded addon. The hook fires once, at or
-> after its signal, never before.
+> after its signal, never before. The one exception is the character-identity
+> hold above: an already-loaded addon whose identity is not yet resolved still
+> waits, and its catch-up fires later, when identity resolves, rather than
+> synchronously inside the registration call.
 
 ---
 
@@ -445,8 +476,10 @@ equivalent for.
 
 ## 11. What Foundry.Lifecycle does not do
 
-- **No "ready" hook.** The four hooks are raw signals. A settings/database-ready
-  guarantee is a future addition once the database layer exists (section 4).
+- **No "ready" hook.** The four hooks are raw signals (addon-loaded
+  additionally waits for the character's identity, section 4). A
+  settings/database-ready guarantee is a future addition once the database
+  layer exists (section 4).
 - **No ordering between addons.** Lifecycle promises nothing about the order two
   *different* addons' login or logout hooks run. If your own modules need to be
   ordered, keep orchestrating them yourself inside your hook. Unloading is the

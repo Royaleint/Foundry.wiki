@@ -348,9 +348,18 @@ login. Foundry refuses to let that happen:
   construct today.
 - Identity is checked at the same moment: the character name and realm must be
   real, non-empty strings. WoW's not-yet-resolved `"Unknown"` placeholder is
-  rejected too. A junk character key would silently orphan the user's existing
-  per-character bucket and write a junk one, so nil, `""`, and `"Unknown"` all
-  refuse **before** any key is computed or any data written.
+  rejected too, and so is a non-English client's own localized version of that
+  same placeholder. A junk character key would silently orphan the user's
+  existing per-character bucket and write a junk one, so nil, `""`, and the
+  unresolved placeholder all refuse **before** any key is computed or any data
+  written.
+- On some clients this identity can still be unresolved at the real
+  `ADDON_LOADED`, briefly, on a cold client-session login. Foundry.Lifecycle's
+  `OnAddonLoaded` hook already holds your handler through exactly that window
+  (see the Lifecycle reference), so constructing your database there, as
+  above, means you should not see this refusal in practice. Constructing from
+  a raw `ADDON_LOADED` frame instead of `OnAddonLoaded` loses that protection
+  and can hit this refusal on a cold login.
 
 The character key, when valid, is exactly `"<character name> - <realm name>"`
 (space-hyphen-space, realm spaces intact), the same key AceDB used, so your
@@ -451,7 +460,7 @@ line, never whether your data is safe.
 | Condition | Dev build | Release build |
 |---|---|---|
 | Bad `:New` config (types, sections, wildcards, `defaultProfile` mode, `schema.key` root or collision, duplicate live `sv`) | Raise | **Raise**, same error; nothing was mutated |
-| Too-early `:New`, or invalid identity (`nil` / `""` / `"Unknown"`) | Raise | **Raise**, same error; nothing was mutated |
+| Too-early `:New`, or invalid identity (`nil` / `""` / `"Unknown"` / the client's localized placeholder) | Raise | **Raise**, same error; nothing was mutated |
 | Malformed existing data (section 8) | Raise | **Raise**, same error; construction refused, file untouched |
 | Downgrade (stored version newer than declared) | Raise | **Raise**, same error; construction refused, file untouched |
 | Access/call/write of an unsupported AceDB feature (section 10) | Raise | **Raise**, same error |
