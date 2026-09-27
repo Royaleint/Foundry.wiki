@@ -204,7 +204,7 @@ section tables; the fourth is the raw root.
 | Property | Is | Use it for |
 |---|---|---|
 | `db.profile` | The current character's resolved profile table (`sv.profiles[<resolved key>]`, normally `"Default"` for a fresh save; a profile key already saved in `profileKeys[charKey]` resolves to that key instead). | Per-account settings the user expects to follow them across characters in the shared profile. |
-| `db.char` | This character's own bucket (`sv.char["Name - Realm"]`). | Strictly per-character data: history, positions, per-character state. |
+| `db.char` | This character's own bucket (`sv.char[charKey]`, ordinarily `"Name - Realm"`; see "The per-character key on a client with region-wide unique names" in section 6). | Strictly per-character data: history, positions, per-character state. |
 | `db.global` | The account-wide table (`sv.global`), no key layer. | Account-wide data shared by every character: caches, collected records. |
 | `db.sv` | The live SavedVariables root (`_G[sv]` itself). | The escape hatch for cross-character work: reading or writing *another* character's bucket via `db.sv.char[someOtherKey]`. |
 
@@ -354,16 +354,53 @@ login. Foundry refuses to let that happen:
   unresolved placeholder all refuse **before** any key is computed or any data
   written.
 - On some clients this identity can still be unresolved at the real
-  `ADDON_LOADED`, briefly, on a cold client-session login. Foundry.Lifecycle's
-  `OnAddonLoaded` hook already holds your handler through exactly that window
-  (see the Lifecycle reference), so constructing your database there, as
-  above, means you should not see this refusal in practice. Constructing from
-  a raw `ADDON_LOADED` frame instead of `OnAddonLoaded` loses that protection
-  and can hit this refusal on a cold login.
+  `ADDON_LOADED`, briefly, on a cold client-session login, and, on a client
+  with region-wide unique names, briefly while a character's surname has not
+  arrived yet. Foundry.Lifecycle's `OnAddonLoaded` hook already holds your
+  handler through exactly that window (see the Lifecycle reference), so
+  constructing your database there, as above, means you should not see this
+  refusal in practice. Constructing from a raw `ADDON_LOADED` frame instead of
+  `OnAddonLoaded` loses that protection and can hit this refusal on a cold
+  login or an unsettled surname.
 
 The character key, when valid, is exactly `"<character name> - <realm name>"`
-(space-hyphen-space, realm spaces intact), the same key AceDB used, so your
-existing per-character buckets resolve unchanged.
+(space-hyphen-space, realm spaces intact) on every client except one with
+region-wide unique names (below), the same key AceDB used, so your existing
+per-character buckets resolve unchanged.
+
+### The per-character key on a client with region-wide unique names
+
+On a client where a character is identified by first name plus surname,
+unique across the region, rather than by name plus realm, the character key
+is instead `"First Surname"` (a single space, no realm), matching the key
+AceDB-3.0 minor 39 uses on those clients. A character the client reports
+without a surname is keyed by first name alone for that session (see the
+Lifecycle reference for the capped wait that precedes this). Every other
+client keeps the `"Name - Realm"` key described above.
+
+Adopting this key carries a one-time move of a character's data from its
+old `"Name - Realm"` key. The move runs the first time that character's
+database is built under the new key, and only when doing so is unambiguous,
+since two characters on the same realm can share a first name: nothing is
+already saved under the new key, and no other character sharing that first
+name has data saved under a full-name or a first-name-only key. The old key
+was shared by every character of that name on the realm, so if two
+characters share a first name, the first of them to log in with a surname
+after upgrading takes whatever was saved under it; the second gets a fresh
+bucket.
+
+A session that keys a character by first name alone, because its surname
+has not arrived yet, never triggers the move and leaves the old key's data
+where it is. It also saves that first-name-only key, and from then on
+that key blocks the move exactly as another character's first-name-only key
+would, so the old key's data is not moved automatically in any later session
+either.
+
+The move itself happens immediately after `:New` finishes validating the
+request, as the first change it makes to your SavedVariables. So if `:New`
+goes on to refuse for a reason found later in construction, such as a
+migration that raises, the move has already completed: your data is never
+left split across the two keys.
 
 ### The "ready" moment and `db:OnReady`
 
@@ -535,7 +572,7 @@ What `:New` does with it, in order:
    stamp current, `migrate` is not called again. (A stamp that is *present but
    not a number* also slips past the numeric downgrade check, so the two builds
    split: a **release** build prints a loud diagnostic, then treats the save as
-   unversioned — `migrate(db, nil)` runs and the stamp is overwritten. A **dev**
+   unversioned: `migrate(db, nil)` runs and the stamp is overwritten. A **dev**
    build raises that diagnostic instead, halting construction *before* `migrate`
    runs, so the author fixes the bad stamp rather than silently adopting it.)
 6. If `migrate` **raises**, the error is surfaced and **construction is
@@ -611,9 +648,11 @@ end
 Things to know when migrating:
 
 - **The constructor's *shape* changed, not its behavior.** Defaults apply the
-  same way, the character key is the same `"Name - Realm"`, the shared profile is
-  still `"Default"`, the file on disk is the same shape. A user who has been
-  running your AceDB build keeps every setting.
+  same way, the character key is the same one AceDB uses (`"Name - Realm"`, or
+  on a client with region-wide unique names `"First Surname"` as in AceDB-3.0
+  minor 39; see section 6), the shared profile is still `"Default"`, the file
+  on disk is the same shape. A user who has been running your AceDB build
+  keeps every setting.
 - **The AceDB raw-table constructor form has no Foundry equivalent.** AceDB let
   you pass the SavedVariables *table* itself instead of its name. Foundry.DB
   takes a config table with a string `sv`; an AceDB-style call simply fails

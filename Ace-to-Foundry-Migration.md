@@ -135,7 +135,7 @@ MyAddon.commands:Register({
   `Commands:New` and it is used for all controller output (help, unknown-command
   messages, guard denials).
 - If your AceConsole command opened AceConfig options, the handler can keep
-  doing that — or call `:Open()` on a [Foundry.Settings](Foundry-Settings)
+  doing that, or call `:Open()` on a [Foundry.Settings](Foundry-Settings)
   controller once you migrate the options panel (see the Settings section
   below).
 
@@ -376,7 +376,7 @@ Foundry.Menu replaces the entry-point plumbing for context menus and dropdowns
 on Blizzard's modern menu system (`MenuUtil`, Retail 11.0+ and all current
 Classic flavors).
 
-It does not provide UIDropDownMenu or EasyMenu compatibility shims — you write
+It does not provide UIDropDownMenu or EasyMenu compatibility shims: you write
 your menu content against Blizzard's modern `rootDescription` API, which is
 usually shorter than the old info-table code it replaces.
 
@@ -416,7 +416,7 @@ MyAddon.menu:CreateContextMenu(ownerFrame)
 - The `builder` runs every time the menu opens; read live state inside it.
 - Create controllers once and store them; a `Menu:New` inside a click handler
   creates (and leaks) a new controller per click.
-- `rootDescription` is Blizzard's raw object — `CreateTitle`, `CreateButton`,
+- `rootDescription` is Blizzard's raw object: `CreateTitle`, `CreateButton`,
   `CreateCheckbox`, `CreateRadio`, `CreateDivider` are Blizzard methods, not
   Foundry ones.
 - For persistent dropdown buttons, use `:SetupDropdown(dropdownButton)` instead
@@ -427,7 +427,7 @@ MyAddon.menu:CreateContextMenu(ownerFrame)
 ## Tooltip hooks -> Foundry.Tooltip
 
 Foundry.Tooltip replaces hand-rolled `TooltipDataProcessor.AddTooltipPostCall`
-registration — the modern successor to the removed `OnTooltipSetItem` script
+registration, the modern successor to the removed `OnTooltipSetItem` script
 hooks.
 
 Full reference: [Foundry.Tooltip](Foundry-Tooltip)
@@ -472,7 +472,7 @@ MyAddon.tooltip = Tooltip:New({
 
 ## AceConfig / AceDBOptions -> Foundry.Settings (partial)
 
-Read this section carefully — Settings covers less of AceConfig than the other
+Read this section carefully: Settings covers less of AceConfig than the other
 modules cover of their Ace3 counterparts.
 
 Foundry.Settings replaces the options-panel *registration* idiom: the modern
@@ -484,7 +484,7 @@ a declarative options table into checkboxes, sliders, and dropdowns for you;
 with Foundry you build and wire that panel frame yourself, using Blizzard
 templates. If your options UI is a large AceConfig table and you do not want to
 hand-build a panel, keeping AceConfig/AceConfigDialog is a legitimate long-term
-choice — registration and rendering are separable concerns.
+choice: registration and rendering are separable concerns.
 
 Foundry.DB also has no profile-management UI (no AceDBOptions equivalent); see
 the DB section below.
@@ -536,7 +536,7 @@ Migrate DB last. Back up real SavedVariables before testing a DB migration.
 > global your addon shipped under AceDB. If you rename either one while
 > migrating, WoW hands Foundry an empty file: every user's existing settings
 > are silently orphaned, and once the old TOC line is gone WoW deletes the old
-> data at logout. Nothing in the library can detect or warn about this — the
+> data at logout. Nothing in the library can detect or warn about this: the
 > game does not expose it. Renaming the SavedVariables global is the single
 > easiest way to destroy your users' data during a migration. Don't tidy it.
 
@@ -647,8 +647,8 @@ owner.db = DB:New({
   defaults, or AceDBOptions, DB migration is not a one-line swap.
 - The schema seam is also where downgrade protection lives (a stored version
   newer than the declared one refuses construction). If you keep your own
-  version-stepper instead of `schema`, you have no downgrade protection — the
-  same as under AceDB, but do not assume you are covered.
+  version-stepper instead of `schema`, you have no downgrade protection (the
+  same as under AceDB), so do not assume you are covered.
 
 ### Rollback, Recovery, and Edge Cases
 
@@ -656,12 +656,12 @@ owner.db = DB:New({
 to your old Ace3 build, users lose nothing: Foundry keeps the file in the
 AceDB-shaped layout (including `profileKeys`), so AceDB reads it back cleanly.
 
-**Corrupt saved files refuse loudly — decide your policy before users hit it.**
+**Corrupt saved files refuse loudly: decide your policy before users hit it.**
 If a user's SavedVariables file is structurally damaged (a crash mid-write, a
 hand edit), `DB:New` raises in *both* dev and release builds rather than
-overwrite data — on every login, until the file is fixed or deleted. Raw Lua
-errors in your `OnAddonLoaded` handler are all the user sees unless you decide
-the recovery policy yourself:
+overwrite data. It raises on every login, until the file is fixed or deleted.
+Raw Lua errors in your `OnAddonLoaded` handler are all the user sees unless
+you decide the recovery policy yourself:
 
 ```lua
 MyAddon.lifecycle:OnAddonLoaded(function(owner)
@@ -684,8 +684,8 @@ MyAddon.lifecycle:OnAddonLoaded(function(owner)
 end)
 ```
 
-Foundry deliberately ships no automatic repair — silently discarding a user's
-file is worse than refusing — so the choice between "instruct the user" and
+Foundry deliberately ships no automatic repair (silently discarding a user's
+file is worse than refusing), so the choice between "instruct the user" and
 "reset programmatically" is yours to make, and you should make it before
 shipping, not after the first angry comment.
 
@@ -697,7 +697,7 @@ isolated, new ones share settings, and nothing warns about the split. If your
 users expect per-character behavior, keep AceDB or handle it explicitly.
 
 **Namespace and extra-section data is preserved, not lost.** `GetNamespace`,
-`db.realm`, `db.class`, and friends refuse loudly — but the underlying data in
+`db.realm`, `db.class`, and friends refuse loudly, but the underlying data in
 the file round-trips untouched. If you need to read old namespace data during a
 migration, the raw file is reachable via the `db.sv` escape hatch (for example
 `db.sv.namespaces.MyModule`).

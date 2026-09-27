@@ -16,8 +16,8 @@ This page explains the native startup signals first, then why a controller
 helps once an addon needs to coordinate them, then the Foundry.Lifecycle API
 with worked examples, and finally how to migrate from AceAddon-3.0.
 
-> **API version:** Foundry.Lifecycle is API version 3. Assert it with
-> `F:RequireModule("Lifecycle", 3)` if your addon needs the module present at a
+> **API version:** Foundry.Lifecycle is API version 4. Assert it with
+> `F:RequireModule("Lifecycle", 4)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
 > `F.API_VERSION`.)
 
@@ -248,6 +248,10 @@ four stay exactly what they say they are.
 On some clients, `ADDON_LOADED` (and even `PLAYER_ENTERING_WORLD`) can fire
 before the client has resolved the player's own name and realm; a fresh
 client session can log in with that identity still unresolved for a moment.
+On a client with region-wide unique names (where `RegionalUniqueNamesEnabled()`
+is true, for example WoW Forever), the identity Lifecycle waits for also
+includes the character's surname, and the same hold covers a surname that has
+not arrived yet.
 `:OnAddonLoaded` fires at the real `ADDON_LOADED` when identity is already
 known there, which is the case on a normal login or a `/reload`. When it is
 not, Lifecycle holds your handler rather than firing it over a placeholder
@@ -258,6 +262,14 @@ them runs ahead of an addon already waiting. You do not opt into this: it is
 automatic, and
 wherever identity is already resolved at `ADDON_LOADED`, nothing is held,
 no extra events are registered, and no timer runs.
+
+That surname wait is capped, not open-ended. If a character is reported
+without a surname, the hold releases anyway once about a second has passed
+since the character entered the world or your addon loaded, whichever is
+later, even if no surname has arrived by then (if the player is in combat
+at that point, the release still waits for combat to end). Your handler
+then runs with the character identified by first name alone. See the
+Foundry.DB reference for what that means for the character's saved-data key.
 
 If the session ends while your addon is still held (the player logs out
 before the name and realm ever resolve), your `:OnUnloading` and `:OnLogout`
