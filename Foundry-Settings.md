@@ -15,8 +15,9 @@ Foundry owns only the registration and the resulting Blizzard category object.
 > **API version:** Foundry.Settings is API version 2. Assert it with
 > `F:RequireModule("Settings", 2)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
-> `F.API_VERSION`, now 7.) Launcher entries (§8) need version 2. Panel
-> registration works the same on version 1 and 2.
+> `F.API_VERSION`, which is 7 as of v1.0.114.) Settings version 2 adds
+> launcher entries (§8), which need version 2. Panel registration works the
+> same on version 1 and 2.
 
 ---
 
@@ -234,8 +235,8 @@ local subSettings = F.Settings:New({
 Foundry calls
 `Settings.RegisterCanvasLayoutSubcategory(rootSettings._category, advancedPanel, "Advanced")`,
 which returns a subcategory object with a `:GetID()` method. This was confirmed
-in-game (Gate 3 Q1): the return value is a table with `:GetID()` → number,
-identical in contract to the root category object. `Settings.RegisterAddOnCategory`
+in game: the return value is a table with `:GetID()` → number, identical in
+contract to the root category object. `Settings.RegisterAddOnCategory`
 is not called again for the child.
 
 **Validation:** the `parent` field must be a live (non-destroyed) Settings
@@ -264,7 +265,9 @@ create and tear down controllers. What it guarantees:
   name can be registered again by a new controller. Because Blizzard cannot
   unregister a category, that later `:New` reuses the category already
   registered under the name when its title and frame (or title and
-  `buttonText`) are the same, and is refused when they differ.
+  `buttonText`) are the same, plus the same `parent` for a subcategory, and is
+  refused when any of them differ, including switching between a panel and a
+  launcher (see §8).
 - Internal references to the frame and category object are released.
 
 What it does not guarantee:
@@ -404,8 +407,8 @@ Rules:
   print a message and return).
 - If you `:Destroy()` the controller and the player later clicks the button
   (Blizzard keeps the button for the session), nothing is launched. Dev builds
-  raise an error naming the entry. Call `:New` again with the same `title`
-  and `buttonText` to restore it.
+  raise an error naming the entry. Call `:New` again with the same `title`,
+  `buttonText` and `name` to restore it.
 
 `GetNativeHandles()` on a launcher controller returns `frame = nil`,
 `kind = "launcher"`, and `initializer` set to the Blizzard button initializer,

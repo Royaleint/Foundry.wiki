@@ -479,7 +479,7 @@ Foundry.Settings replaces the options-panel *registration* idiom: the
 `Settings.RegisterCanvasLayoutCategory` + `RegisterAddOnCategory` pair and
 category bookkeeping. If your options already open in your own window, it can
 also register a launcher entry, a single button in the Settings panel that
-opens that window (see the launcher section of the reference).
+opens that window (see [Foundry.Settings §8](Foundry-Settings)).
 
 It is **not a widget factory and not an options framework**. AceConfig renders
 a declarative options table into checkboxes, sliders, and dropdowns for you;
@@ -503,6 +503,8 @@ self.optionsFrame = LibStub("AceConfigDialog-3.0"):AddToBlizOptions("MyAddon", "
 ### After
 
 ```lua
+-- If another addon loaded an older Foundry first, that copy serves every addon.
+-- RequireModule errors when the loaded copy is older than the version you ask for.
 local Settings = F:RequireModule("Settings", 2)
 
 local panel = CreateFrame("Frame", "MyAddonSettingsPanel")
@@ -515,16 +517,13 @@ MyAddon.settings = Settings:New({
     frame = panel,
 })
 
--- Foundry is embedded, so the first copy loaded serves every addon;
--- RequireModule errors if that copy is older than the version you ask for.
-
 -- Open it from a slash command or minimap button:
 MyAddon.settings:Open()
 ```
 
 ### Gotchas
 
-- `title` labels the Settings category. Setting `panel.name` as well does no harm.
+- `title` labels the Settings category. Foundry does not read `panel.name`.
 - Subcategories: pass the parent controller as `parent`.
 - `OnCommit` / `OnRefresh` / `OnDefault` callbacks stay on your panel frame,
   where Blizzard designed them to live.
