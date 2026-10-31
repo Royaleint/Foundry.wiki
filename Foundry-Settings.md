@@ -5,33 +5,34 @@ Part of the [Foundry](Home) API reference.
 > New to WoW addons? [Start here →](Getting-Started)
 
 Foundry.Settings is a thin bridge over Blizzard's options-panel registration
-surface. It encapsulates the dual-path register idiom — modern `Settings.*`
-API on current clients, `InterfaceOptions_AddCategory` as a forward-compat
-fallback — so you call one factory and get a controller that handles both
-paths. It is not a widget factory, not an options framework, and not a
-SavedVariables owner. You build and populate your panel frame; Foundry owns
-only the registration and the resulting Blizzard category object.
+surface. It wraps Blizzard's `Settings.*` API, so you call one factory and get
+a controller for the category you registered. It can register a panel frame
+you build yourself, or a launcher entry that holds one button which opens your
+own options window. It is not a widget factory, not an options framework, and
+not a SavedVariables owner. You build your panel frame or your options window;
+Foundry owns only the registration and the resulting Blizzard category object.
 
-> **API version:** Foundry.Settings is API version 1. Assert it with
-> `F:RequireModule("Settings", 1)` if your addon needs the module present at a
+> **API version:** Foundry.Settings is API version 2. Assert it with
+> `F:RequireModule("Settings", 2)` if your addon needs the module present at a
 > minimum version. (This is the module's version; the library as a whole is
-> `F.API_VERSION`.)
+> `F.API_VERSION`, now 7.) Launcher entries (§8) need version 2. Panel
+> registration works the same on version 1 and 2.
 
 ---
 
 ## 1. Mission
 
-The registration idiom every addon needs looks the same everywhere: try the
-modern `Settings.RegisterCanvasLayoutCategory` + `Settings.RegisterAddOnCategory`
-pair, fall back to `InterfaceOptions_AddCategory` if the modern surface is
-absent, and store the resulting category for later. Both paths are pcall-sensitive
-and easy to get subtly wrong (wrong registration order, re-calling
-`RegisterAddOnCategory` for subcategories, double-registration from multiple
-callsites). Foundry.Settings encapsulates that idiom into a single factory so
-you write it once and it is tested, validated, and correct.
+The registration idiom every addon needs looks the same everywhere: call the
+`Settings.RegisterCanvasLayoutCategory` + `Settings.RegisterAddOnCategory`
+pair and store the resulting category for later. It is easy to get subtly wrong
+(wrong registration order, re-calling `RegisterAddOnCategory` for
+subcategories, double-registration from multiple callsites). Foundry.Settings
+encapsulates that idiom into a single factory so you write it once and it is
+tested, validated, and correct.
 
-What the module does: registration, path selection, the duplicate-refusal
-registry, and a clean `:Open()` for the category you registered.
+What the module does: registration (a panel frame, or a launcher entry), the
+duplicate-refusal registry, and a clean `:Open()` for the category you
+registered.
 
 What the module does not do: create frames, lay out controls, own
 SavedVariables, provide localization, manage profiles, or wire `OnCommit` /
@@ -50,7 +51,7 @@ panel.name = "My Addon"
 
 local settings = F.Settings:New({
     title  = "My Addon",   -- required: player-facing category title
-    frame  = panel,        -- required: the panel frame to register
+    frame  = panel,        -- the panel frame to register (or launch, see §8)
     parent = nil,          -- optional: parent Settings controller (subcategory), or nil
     name   = "My Addon",   -- optional: duplicate-refusal key (defaults to title)
 })
@@ -60,13 +61,18 @@ local settings = F.Settings:New({
 category and the `name` key in Foundry's live-registry. No event frame is
 created; Settings registers no WoW engine events.
 
+Supply exactly one of `frame` or `launch`. `frame` registers a panel you built
+(this section and §3 to §7). `launch` registers a launcher entry (§8).
+
 ### Config fields
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `title` | non-empty string | yes | Player-facing category title. Passed as the second argument to `Settings.RegisterCanvasLayoutCategory` (modern). On the legacy path, `InterfaceOptions_AddCategory` reads the sidebar label from `frame.name`, which the caller must set on the frame before passing it — Foundry does not write `frame.name` from `title`. |
-| `frame` | frame | yes | Your panel frame. Foundry registers it but does not create or mutate it. Must be a table with a `GetObjectType` method (i.e. a real frame). |
-| `parent` | Foundry.Settings controller or nil | no | When a live (non-destroyed) Settings controller is supplied, Foundry registers a subcategory under it. See §5. |
+| `title` | non-empty string | yes | Player-facing category title. Passed as the second argument to `Settings.RegisterCanvasLayoutCategory`. |
+| `frame` | frame | one of `frame` or `launch` | Your panel frame. Foundry registers it but does not create or mutate it. Must be a table with a `GetObjectType` method (i.e. a real frame). Cannot be combined with `launch`. |
+| `launch` | function | one of `frame` or `launch` | Launcher mode. Called with no arguments when the player clicks the entry's button. Cannot be combined with `frame`. See §8. |
+| `buttonText` | non-empty string | with `launch` only | The label on the launcher button. Required with `launch`, and refused with `frame`. See §8. |
+| `parent` | Foundry.Settings controller or nil | no | When a live (non-destroyed) Settings controller is supplied, Foundry registers a subcategory under it. See §5. Not supported with `launch`. |
 | `name` | non-empty string | no | The duplicate-refusal key stored in Foundry's module-level live registry. Defaults to `title` when omitted. Freed when the controller is `:Destroy()`-ed. |
 
 ### Atomic validation
@@ -79,10 +85,11 @@ registrations by other controllers are never touched.
 Validation order:
 
 1. `title` — must be a non-empty string.
-2. `frame` — must be a table that has `GetObjectType` (i.e. a real WoW frame).
-3. `parent` — if supplied, must be a live (non-destroyed) Foundry.Settings controller; nil is also accepted.
-4. `name` — if explicitly supplied, must be a non-empty string; omitting it defaults to `title`.
-5. Duplicate-key check — if the resolved `name` (defaulting to `title`) already belongs to a live controller, the call is refused.
+2. `frame` and `launch`: exactly one must be supplied.
+3. With `frame`: it must be a table that has `GetObjectType` (i.e. a real WoW frame), and `buttonText` must be absent. With `launch`: it must be a function, and `buttonText` must be a non-empty string.
+4. `parent`: if supplied, must be a live (non-destroyed) Foundry.Settings controller (nil is also accepted), and it is refused with `launch`.
+5. `name`: if explicitly supplied, must be a non-empty string; omitting it defaults to `title`.
+6. Duplicate-key check: if the resolved `name` (defaulting to `title`) already belongs to a live controller, the call is refused.
 
 ### Duplicate-refusal registry
 
@@ -95,10 +102,10 @@ approach used in Foundry.Lifecycle.
 
 ---
 
-## 3. Path selection
+## 3. Registration
 
-Foundry selects the registration path by feature detection, not version checks
-or pcall:
+Foundry.Settings always uses Blizzard's Settings API. It checks for the
+functions it needs by feature detection, not version checks or pcall:
 
 ```lua
 local function hasModernSettings()
@@ -107,8 +114,6 @@ local function hasModernSettings()
         and type(_G.Settings.RegisterAddOnCategory) == "function"
 end
 ```
-
-**Modern path** (when `hasModernSettings()` is true):
 
 For a root controller (`parent` is nil):
 
@@ -130,29 +135,17 @@ local subcategory, subcategoryLayout =
 
 `Settings.RegisterAddOnCategory` is **not** called again for the child.
 
-**Legacy path** (modern absent, `InterfaceOptions_AddCategory` is a function):
+**Client without the Settings API:** `:New` registers nothing and returns
+nothing. In a dev build it raises an error. In a release build it prints a
+message and returns, so check the result if your addon can run on such a
+client. Every client Foundry supports has the Settings API, so addons on those
+clients see no difference. There is no `InterfaceOptions` fallback, and
+`GetNativeHandles().mode` is always `"settings"`.
 
-```lua
-InterfaceOptions_AddCategory(frame)
-```
-
-The function reads `frame.name` for the sidebar label. Called the same way for
-both root and child (legacy does not support visual parent-nesting; a child
-registers as a sibling).
-
-**Neither present:** `F:RaiseDevError("Settings:New: no supported options-registration API on this client")` — registration is refused. Foundry does not silently no-op.
-
-**Error strategy:** feature detection handles the *absence* case. If the chosen
-path is present but the call itself errors, Foundry lets the error surface rather
-than wrapping in a blanket pcall. This matches the Foundry house style: fail
-loudly in dev builds so real Blizzard errors are not swallowed.
-
-> **§3.1 note — legacy path:** On all currently-runnable supported flavors
-> (Classic Era 1.15.x, Pandaria Classic 5.5.x, Retail), `InterfaceOptions_AddCategory`
-> is nil. The modern `Settings` path is used exclusively on every client you can
-> actually run today. The legacy branch in Foundry.Settings is forward-compatibility
-> insurance only — it is covered by the headless test stub and has no in-game
-> Gate-2 verification path.
+**Error strategy:** feature detection handles the *absence* case. If the
+Settings API is present but a call itself errors, Foundry lets the error
+surface rather than wrapping in a blanket pcall. This matches the Foundry house
+style: fail loudly in dev builds so real Blizzard errors are not swallowed.
 
 ---
 
@@ -165,40 +158,23 @@ Every method refuses on a destroyed controller with
 
 Opens the Blizzard settings panel to this controller's category.
 
-**Modern path:**
-
 ```lua
 Settings.OpenToCategory(self._category:GetID())
 ```
 
 `categoryID` is a number obtained from `category:GetID()`. The category object
 is not passed directly. This call is taint-safe from an insecure `OnClick`
-handler — Blizzard's own XML callers use it directly. No `C_Timer.After`
-defer is needed.
-
-**Legacy path:**
-
-```lua
-InterfaceOptionsFrame:OpenToCategory(self._frame)
-InterfaceOptionsFrame:OpenToCategory(self._frame)  -- called twice
-```
-
-Called twice to absorb the first-call quirk where `InterfaceAddOnsList_Update`
-has not run and the initial call does not scroll to the category.
-
-**Neither path available:** returns `false, "unsupported-open"`. This branch is
-defensive dead code — `:New` refuses construction (via `F:RaiseDevError`) when
-neither API is present, so a live controller always has a valid `mode` and this
-path cannot fire in practice.
+handler, since Blizzard's own XML callers use it directly. No `C_Timer.After`
+defer is needed. For a launcher controller, `:Open()` opens the Settings panel
+to the launcher entry; it does not call your `launch` function.
 
 ### `:GetCategoryID()`
 
 Returns the numeric category ID usable with `Settings.OpenToCategory`.
 
-- **Modern (root or child):** `self._category:GetID()` → number. Both root and
-  child category objects expose `:GetID()` with the same contract (confirmed
-  in-game: a subcategory object returns a number, e.g. `35`).
-- **Legacy:** returns nil (no equivalent numeric ID exists on the legacy surface).
+`self._category:GetID()` → number. Root, child, and launcher category objects
+expose `:GetID()` with the same contract (confirmed in-game for a subcategory:
+it returns a number, e.g. `35`).
 
 ### `:GetNativeHandles()`
 
@@ -208,11 +184,13 @@ corrupt controller state. The Blizzard objects inside are live references.
 
 | Key | Value |
 |---|---|
-| `frame` | The registered panel frame (the frame you passed to `:New`). |
-| `category` | The Blizzard category or subcategory object (modern); nil on legacy. |
-| `categoryID` | `category:GetID()` as a number (modern); nil on legacy. |
-| `mode` | `"settings"` (modern path) or `"interface-options"` (legacy path). |
-| `layout` | The layout anchor returned by `RegisterCanvasLayoutCategory` (modern); nil on legacy. |
+| `frame` | The registered panel frame (the frame you passed to `:New`). nil for a launcher. |
+| `category` | The Blizzard category or subcategory object. |
+| `categoryID` | `category:GetID()` as a number. |
+| `mode` | Always `"settings"`. |
+| `layout` | The layout object returned when the category was registered. |
+| `initializer` | The Blizzard button initializer (launcher only; nil for a panel). |
+| `kind` | `"canvas"` for a panel frame, `"launcher"` for a launcher entry. |
 
 Use this when you need to reach a Blizzard object Foundry.Settings does not
 wrap — for example to hand the `category` to another API that expects it
@@ -253,24 +231,20 @@ local subSettings = F.Settings:New({
 })
 ```
 
-**Modern path:** Foundry calls
+Foundry calls
 `Settings.RegisterCanvasLayoutSubcategory(rootSettings._category, advancedPanel, "Advanced")`,
 which returns a subcategory object with a `:GetID()` method. This was confirmed
 in-game (Gate 3 Q1): the return value is a table with `:GetID()` → number,
 identical in contract to the root category object. `Settings.RegisterAddOnCategory`
 is not called again for the child.
 
-**Legacy path:** Foundry calls `InterfaceOptions_AddCategory(advancedPanel)` —
-the same as a root registration. Legacy does not support visual parent-child
-nesting; the child appears as a sibling in the sidebar.
-
 **Validation:** the `parent` field must be a live (non-destroyed) Settings
 controller. Passing a destroyed controller, or any other value that is not a
-Foundry.Settings controller, is rejected atomically.
+Foundry.Settings controller, is rejected atomically. Launcher entries cannot have a parent.
 
 **Child methods:** `:Open()`, `:GetCategoryID()`, `:GetNativeHandles()`, and
 `:Destroy()` all work on child controllers with the same contracts as root
-controllers. On modern, `:GetCategoryID()` returns the child's own numeric ID;
+controllers. `:GetCategoryID()` returns the child's own numeric ID;
 `:Open()` calls `Settings.OpenToCategory(childCategory:GetID())`.
 
 ---
@@ -287,7 +261,10 @@ create and tear down controllers. What it guarantees:
 
 - The controller is marked destroyed; all further method calls are refused.
 - The `name` key is freed from Foundry's duplicate-refusal registry, so the same
-  name can be registered again by a new controller.
+  name can be registered again by a new controller. Because Blizzard cannot
+  unregister a category, that later `:New` reuses the category already
+  registered under the name when its title and frame (or title and
+  `buttonText`) are the same, and is refused when they differ.
 - Internal references to the frame and category object are released.
 
 What it does not guarantee:
@@ -308,7 +285,7 @@ is not an issue — you register once and keep the controller for the session.
 
 ## 7. Worked example
 
-### Modern client (the common case)
+### Panel registration (the common case)
 
 Build your panel frame as you normally would. Call `:New` once from your addon's
 `OnInitialize`. Store the controller. Drive `:Open()` from your button.
@@ -376,12 +353,92 @@ self.advancedSettings = F.Settings:New({
 })
 ```
 
-On modern clients, `advPanel` appears nested under "My Addon" in the Settings
-sidebar. On legacy clients (see the §3.1 note in §3), it appears as a sibling.
+`advPanel` appears nested under "My Addon" in the Settings sidebar.
 
 ---
 
-## 8. What Foundry.Settings does not do
+## 8. Launcher entries
+
+Use a launcher when your options already live in your own window and you do not
+want to build a placeholder panel just to hold a redirect button. Pass `launch`
+and `buttonText` instead of `frame`:
+
+```lua
+local F = _G.Foundry_1_0
+
+-- Call this once from your addon's OnInitialize.
+function MyAddon:RegisterOptionsEntry()
+    self.settings = F.Settings:New({
+        title      = "My Addon",
+        buttonText = "Open My Addon Options",
+        launch     = function()
+            MyAddon:ShowOptionsWindow()  -- show your own options window
+        end,
+    })
+end
+```
+
+What `:New` does in this mode:
+
+- Registers a vertical-layout category under AddOns in the Settings panel,
+  titled `title`, holding one Blizzard button labeled `buttonText`.
+- Calls your `launch` function with no arguments when the player clicks the
+  button. The button's own click arguments are not passed on.
+- Makes the title and the button text searchable in the Settings panel.
+- Returns the same kind of controller as a panel registration.
+  `:GetCategoryID()` and `:Destroy()` work as usual. `:Open()` opens the
+  Settings panel to the launcher entry.
+
+Rules:
+
+- `launch` and `frame` are mutually exclusive. Supplying both, or neither, is
+  refused.
+- `buttonText` is required with `launch` and must be a non-empty string.
+  `buttonText` with `frame` is refused.
+- `parent` is not supported with `launch`. A launcher entry is always a root
+  entry.
+- `name` defaults to `title` and works as it does for panels.
+- Validation is atomic, as in §2. A refused call registers nothing.
+- If the client lacks the Settings functions a launcher needs, `:New` is
+  refused the same way as in §3 (dev builds raise an error, release builds
+  print a message and return).
+- If you `:Destroy()` the controller and the player later clicks the button
+  (Blizzard keeps the button for the session), nothing is launched. Dev builds
+  raise an error naming the entry. Call `:New` again with the same `title`
+  and `buttonText` to restore it.
+
+`GetNativeHandles()` on a launcher controller returns `frame = nil`,
+`kind = "launcher"`, and `initializer` set to the Blizzard button initializer,
+alongside `category`, `categoryID`, `mode`, and `layout` as in §4.
+
+### Requiring version 2
+
+Launcher entries need Foundry.Settings API version 2. Foundry is embedded in
+addons, and the first copy loaded serves every addon, so the copy you get may
+be an older one that another addon shipped. Pick one of two approaches:
+
+```lua
+-- Raise an error if the loaded copy is older than version 2:
+local Settings = F:RequireModule("Settings", 2)
+```
+
+```lua
+-- Or fall back to your own handling when it is older:
+if F.Settings and (F.Settings.API_VERSION or 0) >= 2 then
+    MyAddon.settings = F.Settings:New({
+        title      = "My Addon",
+        buttonText = "Open My Addon Options",
+        launch     = function() MyAddon:ShowOptionsWindow() end,
+    })
+else
+    -- Foundry.Settings is missing or too old: register a panel the
+    -- way §2 shows, or skip the entry.
+end
+```
+
+---
+
+## 9. What Foundry.Settings does not do
 
 - **Widget and control helpers.** Checkboxes, dropdowns, sliders, and other
   controls are not provided. Build your panel frame with whatever approach you
@@ -400,23 +457,26 @@ sidebar. On legacy clients (see the §3.1 note in §3), it appears as a sibling.
   or auto-generate controls from a config definition. If you use AceConfig-3.0,
   keep using it; Foundry.Settings can co-exist (you would pass your AceConfig
   panel frame to `:New`, not replace AceConfig).
-- **Silent fallback.** If neither `Settings.*` nor `InterfaceOptions_AddCategory`
-  is present, Foundry refuses loudly rather than registering nothing silently.
+- **Older-client fallback.** Foundry.Settings uses only Blizzard's `Settings.*`
+  API. On a client without it, nothing is registered: dev builds raise an error
+  and release builds print a message.
 
 ---
 
-## 9. Escape hatch: `GetNativeHandles()`
+## 10. Escape hatch: `GetNativeHandles()`
 
 When you need a Blizzard object that Foundry.Settings does not expose through its
 own API, drop to the native surface without removing the controller:
 
 ```lua
 local handles = settings:GetNativeHandles()
--- handles.frame       == your panel frame
--- handles.category    == the Blizzard category/subcategory object (nil on legacy)
--- handles.categoryID  == category:GetID() as a number (nil on legacy)
--- handles.mode        == "settings" or "interface-options"
--- handles.layout      == the layout anchor from RegisterCanvasLayoutCategory (nil on legacy)
+-- handles.frame       == your panel frame (nil for a launcher)
+-- handles.category    == the Blizzard category/subcategory object
+-- handles.categoryID  == category:GetID() as a number
+-- handles.mode        == "settings" (always)
+-- handles.layout      == the layout object from the category registration
+-- handles.initializer == the button initializer (launcher only, else nil)
+-- handles.kind        == "canvas" or "launcher"
 ```
 
 The returned table is a **fresh table** on every call. Mutating it does not
@@ -430,7 +490,7 @@ Common reasons to use this:
   directly (e.g. a settings-layout library).
 - You want to call `Settings.OpenToCategory(handles.categoryID)` yourself rather
   than going through `:Open()`.
-- You want to inspect `handles.mode` at runtime to branch on modern vs legacy.
+- You want to check `handles.kind` at runtime to tell a panel from a launcher.
 
 If you find yourself reaching into native handles to work around a missing
 controller method, that is a signal the missing method belongs in Foundry.Settings.

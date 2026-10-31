@@ -475,9 +475,11 @@ MyAddon.tooltip = Tooltip:New({
 Read this section carefully: Settings covers less of AceConfig than the other
 modules cover of their Ace3 counterparts.
 
-Foundry.Settings replaces the options-panel *registration* idiom: the modern
-`Settings.RegisterCanvasLayoutCategory` + `RegisterAddOnCategory` pair, the
-legacy `InterfaceOptions_AddCategory` fallback, and category bookkeeping.
+Foundry.Settings replaces the options-panel *registration* idiom: the
+`Settings.RegisterCanvasLayoutCategory` + `RegisterAddOnCategory` pair and
+category bookkeeping. If your options already open in your own window, it can
+also register a launcher entry, a single button in the Settings panel that
+opens that window (see the launcher section of the reference).
 
 It is **not a widget factory and not an options framework**. AceConfig renders
 a declarative options table into checkboxes, sliders, and dropdowns for you;
@@ -501,7 +503,7 @@ self.optionsFrame = LibStub("AceConfigDialog-3.0"):AddToBlizOptions("MyAddon", "
 ### After
 
 ```lua
-local Settings = F:RequireModule("Settings", 1)
+local Settings = F:RequireModule("Settings", 2)
 
 local panel = CreateFrame("Frame", "MyAddonSettingsPanel")
 panel.name = "My Addon"
@@ -513,14 +515,16 @@ MyAddon.settings = Settings:New({
     frame = panel,
 })
 
+-- Foundry is embedded, so the first copy loaded serves every addon;
+-- RequireModule errors if that copy is older than the version you ask for.
+
 -- Open it from a slash command or minimap button:
 MyAddon.settings:Open()
 ```
 
 ### Gotchas
 
-- `title` labels the modern Settings category; the legacy fallback path reads
-  the sidebar label from `frame.name`, so set both.
+- `title` labels the Settings category. Setting `panel.name` as well does no harm.
 - Subcategories: pass the parent controller as `parent`.
 - `OnCommit` / `OnRefresh` / `OnDefault` callbacks stay on your panel frame,
   where Blizzard designed them to live.
