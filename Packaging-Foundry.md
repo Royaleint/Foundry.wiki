@@ -31,11 +31,46 @@ Why `OptionalDeps`?
 
 - If standalone `Foundry-1.0` is installed, WoW loads it before your addon.
 - If your package embeds Foundry, `embeds.xml` loads the embedded copy.
-- If both exist, the first compatible copy owns `_G.Foundry_1_0`; later copies
+- If both exist, the first copy loaded owns `_G.Foundry_1_0`; later copies
   stand down.
+
+If you embed Foundry, the `OptionalDeps` line is required. Without it, WoW can
+load your addon before the standalone, and your embedded copy then serves every
+Foundry addon, even when the installed standalone is newer.
 
 Do not use `## Dependencies: Foundry-1.0` in a shared dual-platform TOC unless
 every release channel guarantees standalone Foundry is installed separately.
+
+### Which copy runs, and why
+
+Foundry started as a standalone addon only. Embedding was added because Wago
+does not install required dependencies automatically. The standalone is still
+the recommended delivery, and an embedded copy is the fallback.
+
+The first copy loaded claims `_G.Foundry_1_0`. A later copy does not replace it,
+whatever its version, so there is no newest-wins rule. Foundry has no rule that
+favors the standalone either. It wins only when it loads first, which WoW
+guarantees for any addon that lists `## OptionalDeps: Foundry-1.0`. An addon
+that embeds Foundry without that line and loads earlier puts its own copy in
+charge. Older release notes describe the standalone as winning; that holds only
+when it loads first, as above.
+
+Foundry modules hold live state: event registrations, lifecycle handlers, and
+the DB module that strips saved-variable defaults on logout. Two live copies
+could run that logout cleanup twice and corrupt saved data, so Foundry keeps
+exactly one active copy rather than swapping in a newer one.
+
+The copy that runs may be older than the one you shipped. It lacks anything
+added since it was built, including later fixes. Using a newer API on an older
+copy can raise an error or quietly do the wrong thing, so check the version
+before relying on a newer API, for example with
+`F:RequireModule("Settings", 2)` (see
+[Requiring version 2](Foundry-Settings#requiring-version-2)).
+
+The DB module has one hard floor: if an older Foundry copy that predates the DB
+logout hook has already claimed the runtime, a DB module loading from a newer
+copy refuses to attach and prints a message saying so. Saved data is left
+untouched.
 
 ---
 
@@ -48,7 +83,9 @@ required-dependencies:
   - foundry
 ```
 
-That tells CurseForge to install Foundry beside your addon.
+That tells CurseForge to install Foundry beside your addon. It does not replace
+the `OptionalDeps` line in your `.toc`, which is what makes WoW load the
+standalone first.
 
 Your addon code still accesses Foundry the same way:
 

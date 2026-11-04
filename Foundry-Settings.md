@@ -416,9 +416,11 @@ alongside `category`, `categoryID`, `mode`, and `layout` as in §4.
 
 ### Requiring version 2
 
-Launcher entries need Foundry.Settings API version 2. Foundry is embedded in
-addons, and the first copy loaded serves every addon, so the copy you get may
-be an older one that another addon shipped. Pick one of two approaches:
+Launcher entries need Foundry.Settings API version 2. The Foundry copy that
+loads may be older than the one you shipped, because only one copy runs and it
+is the first one loaded. For the reason, see
+[Which copy runs, and why](Packaging-Foundry#which-copy-runs-and-why). Pick one
+of two approaches:
 
 ```lua
 -- Raise an error if the loaded copy is older than version 2:
