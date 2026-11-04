@@ -4,9 +4,9 @@ Part of the [Foundry](Home) API reference.
 
 > New to WoW addons? [Start here →](Getting-Started)
 
-> **Foundry.Menu** requires Foundry 1.0. Require it in your TOC:
+> **Foundry.Menu** requires Foundry 1.0. Declare it in your TOC (see [Packaging Foundry](Packaging-Foundry)):
 > ```
-> ## Dependencies: Foundry-1.0
+> ## OptionalDeps: Foundry-1.0
 > ```
 > Then access the module:
 > ```lua
@@ -450,8 +450,8 @@ call is needed.
   access it directly at runtime as `MenuResponse.Refresh`. Aliasing it at file
   scope would violate the no-upvalue-at-file-scope rule without a confirmed
   load-order guarantee for `Blizzard_Menu`.
-- **Secure / protected menu behavior.** Out of scope per Charter §3.3.
-- **Widget or options framework.** Out of scope per Charter §3.3. Foundry.Menu
+- **Secure / protected menu behavior.** Out of scope for Foundry.
+- **Widget or options framework.** Out of scope for Foundry. Foundry.Menu
   is a thin dispatch bridge, not a general UI system.
 
 ---

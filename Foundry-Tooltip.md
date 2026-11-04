@@ -38,10 +38,11 @@ whitelist, the duplicate-refusal registry, and clean in-place teardown via
 
 What the module does not do: create tooltip frames, retain tooltip-content
 state across show and hide cycles, hook all frame types via global hijacks,
-provide merchant money helpers, or run on Classic Era or Pandaria Classic
-(TooltipDataProcessor is absent on both; there is no OnTooltipSetItem fallback
-per Charter §3.3). Unregistering from TooltipDataProcessor is not possible;
-`:Destroy()` disables the registered callback in-place instead.
+provide merchant money helpers, or fall back to legacy hooks such as
+OnTooltipSetItem on clients without TooltipDataProcessor (it ships on Retail
+10.0.2+, Classic Era 1.15.x, and Pandaria Classic 5.5.x). Unregistering from
+TooltipDataProcessor is not possible; `:Destroy()` disables the registered
+callback in-place instead.
 
 ---
 
@@ -116,13 +117,16 @@ end
 
 This check runs at `:New` time, not at file scope. Foundry does not probe the
 global at load; it waits until a registration is actually requested. This means
-the module loads cleanly on all clients, but `:New` fails loud on clients where
+the module loads cleanly on all clients, but `:New` fails loud on a client where
 TooltipDataProcessor is absent.
 
-**Classic Era and Pandaria Classic** do not carry TooltipDataProcessor; there is
-no fallback. Foundry does not attempt `OnTooltipSetItem` or any other legacy
-hook surface (global tooltip hijacks are out of scope per Charter §3.3). On
-those clients, `:New` calls `F:RaiseDevError` and returns nil. Foundry does not
+TooltipDataProcessor ships on Retail 10.0.2+, Classic Era 1.15.x, and Pandaria
+Classic 5.5.x. `:New` checks for `TooltipDataProcessor` and its
+`AddTooltipPostCall` function when you call it, not by client version. If
+either is missing, there is no fallback: Foundry does not attempt
+`OnTooltipSetItem` or any other legacy hook surface, and global tooltip
+hijacks are out of scope for Foundry. In a dev build, `:New` raises an error;
+in a release build it prints a message and returns nil. Foundry does not
 silently no-op.
 
 ---
@@ -300,8 +304,8 @@ meaningful cost.
 
 ## 8. What Foundry.Tooltip does not do
 
-- **Global tooltip hijacks.** Hooking all tooltip frame types — every
-  `GameTooltip:SetX` call across the board — is out of scope per Charter §3.3.
+- **Global tooltip hijacks.** Hooking all tooltip frame types (every
+  `GameTooltip:SetX` call across the board) is out of scope for Foundry.
   Use the `tooltips` whitelist to restrict your handler to the specific frames
   you care about.
 - **Merchant money tooltip helpers.** Currency display, gold-amount formatting,
@@ -312,8 +316,8 @@ meaningful cost.
 - **Taint-sensitive helpers.** Foundry.Tooltip makes no attempt to wrap calls
   in pcall or to isolate taint. Your handler runs in the same execution context
   as TooltipDataProcessor's dispatch; taint rules apply as normal.
-- **Classic Era and Pandaria Classic support.** TooltipDataProcessor is absent
-  on both flavors. `:New` fails loud; there is no OnTooltipSetItem fallback.
+- **Legacy tooltip hook fallback.** If TooltipDataProcessor is unavailable on
+  a client, `:New` fails loud; there is no OnTooltipSetItem fallback.
 - **Unregistering from TooltipDataProcessor.** `TooltipDataProcessor.AddTooltipPostCall`
   has no public removal API. `:Destroy()` disables the registered callback
   in-place via a flag check; it does not remove the callback slot from the

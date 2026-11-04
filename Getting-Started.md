@@ -89,14 +89,18 @@ with each patch.
 
 ## 4. Making Foundry available to your addon
 
-Foundry is itself an addon. Your addon declares it as a dependency so the game
+Foundry is itself an addon. Your addon lists it in its TOC so the game
 loads Foundry first, then exposes it at runtime under a global name.
 
 In your `.toc`:
 
 ```
-## Dependencies: Foundry-1.0
+## OptionalDeps: Foundry-1.0
 ```
+
+`OptionalDeps` works whether you ship the standalone or embed a copy; see
+[Packaging Foundry](Packaging-Foundry) for why, and for the one case where
+`## Dependencies: Foundry-1.0` fits instead.
 
 In your Lua, grab the handle and fail loudly if it isn't there:
 
@@ -110,11 +114,9 @@ end
 The runtime global is **`_G.Foundry_1_0`** (note the `1_0` — Foundry is versioned
 in its global name).
 
-A note on that guard: with a **hard** `## Dependencies`, the game won't even load
-your addon if Foundry is missing or disabled — so in practice this branch rarely
-fires. It's cheap insurance that mainly catches misconfiguration (for example,
-declaring Foundry under `## OptionalDeps` instead, where it really can be absent);
-keep it.
+A note on that guard: with `## OptionalDeps`, your addon still loads if Foundry is
+missing or disabled, so this branch can really fire. Keep it, so the player gets
+a clear message instead of a nil error.
 
 Foundry installs automatically as a dependency through the CurseForge App when
 someone installs your addon. On its own it does nothing — it only runs when an
@@ -133,7 +135,7 @@ The smallest *whole* Foundry addon that does something visible. Create a folder
 ## Interface: 120005
 ## Title: My Addon
 ## Version: 1.0.0
-## Dependencies: Foundry-1.0
+## OptionalDeps: Foundry-1.0
 
 MyAddon.lua
 ```

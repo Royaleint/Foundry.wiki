@@ -462,9 +462,9 @@ MyAddon.tooltip = Tooltip:New({
 
 - Blizzard provides no way to unregister a TooltipDataProcessor callback;
   `:Destroy()` disables the handler in place instead.
-- Retail-family clients only: `TooltipDataProcessor` is absent on Classic Era
-  and Pandaria Classic, and `:New` refuses there. Gate Tooltip adoption if you
-  ship those flavors.
+- `TooltipDataProcessor` ships on Retail 10.0.2+, Classic Era 1.15.x, and Pandaria
+  Classic 5.5.x. On a client without it, `:New` raises an error in dev builds
+  and prints a message and returns nil in release builds, so check the result.
 - The optional `tooltips` whitelist replaces the `if tooltip ~= GameTooltip`
   guard boilerplate.
 

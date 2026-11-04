@@ -121,6 +121,7 @@ MyAddon/
         Settings.lua
         Tooltip.lua
         Menu.lua
+        Window.lua
 ```
 
 Your `embeds.xml` loads Foundry before your addon code. If your pinned Foundry
@@ -150,6 +151,7 @@ ships — the list below is the current one:
   <Script file="Libs\Foundry-1.0\Modules\Settings.lua"/>
   <Script file="Libs\Foundry-1.0\Modules\Tooltip.lua"/>
   <Script file="Libs\Foundry-1.0\Modules\Menu.lua"/>
+  <Script file="Libs\Foundry-1.0\Modules\Window.lua"/>
 </Ui>
 ```
 
@@ -172,6 +174,7 @@ Use `<Script>` for Lua files. Use `<Include>` only for XML files.
   <Script file="Modules\Settings.lua"/>
   <Script file="Modules\Tooltip.lua"/>
   <Script file="Modules\Menu.lua"/>
+  <Script file="Modules\Window.lua"/>
 </Ui>
 ```
 

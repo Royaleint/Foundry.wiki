@@ -20,7 +20,7 @@ This wiki is the **API reference** — full docs for each module are below. At r
 
 ## Modules
 
-Each module is self-contained: declare `## Dependencies: Foundry-1.0` and use only the modules you need.
+Each module is self-contained: declare Foundry in your TOC (usually `## OptionalDeps: Foundry-1.0`; see [Packaging Foundry](Packaging-Foundry)) and use only the modules you need.
 
 | Module | What it bridges | Status | Reference |
 |---|---|---|---|

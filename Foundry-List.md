@@ -269,7 +269,7 @@ reachable raw through the escape hatch (§6). They are documented, not wrapped:
   re-acquires all visible frames and clears any native selection. Heavy by
   design; for an in-place repaint use `ForEachFrame`.
 - **Sorting.** It stays in your Lua upstream of `SetData`.
-- **Grids, trees, and column tables.** These are out of scope (Charter §10): List
+- **Grids, trees, and column tables.** These are out of scope for Foundry: List
   is not a general-purpose UI toolkit. The ScrollBox system offers grid, tree,
   and biaxal views; List bridges the linear list view only. The others bolt onto
   the raw ScrollBox.
