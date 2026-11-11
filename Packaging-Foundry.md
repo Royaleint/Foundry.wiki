@@ -241,6 +241,7 @@ externals:
   Libs/Foundry-1.0:
     url: https://github.com/Royaleint/Foundry
     tag: v1.0.115
+    curse-slug: foundry
 ```
 
 Pin to a release tag (check [releases](https://github.com/Royaleint/Foundry/releases)
@@ -250,7 +251,7 @@ packaging day, which can be ahead of any release. Avoid `tag: latest` for the
 same reason: it moves without you choosing when. Do not embed a moving branch
 for public releases.
 
-Three things authors commonly trip on:
+Four things authors commonly trip on:
 
 - **You name the folder, not the repo.** The left-hand key (`Libs/Foundry-1.0:`)
   is the checkout path. A default checkout of the repo would land in `Libs/Foundry`
@@ -266,6 +267,11 @@ Three things authors commonly trip on:
   `.pkgmeta` ignore list when vendoring it as an external, so the embedded copy is
   just `Foundry.lua`, `Foundry-1.0.xml`, `Modules/`, and `LICENSE` — the repo's
   tests and docs never enter your package.
+- **Name the CurseForge slug.** The packager links an embedded library to its
+  CurseForge project on its own only when the external comes from a CurseForge or
+  WowAce repo. Foundry comes from GitHub, so add `curse-slug: foundry` to the
+  entry. Without it, the packager doesn't send that relation, so your addon won't
+  appear on Foundry's Dependents list.
 
 ---
 
