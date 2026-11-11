@@ -412,14 +412,14 @@ Rules:
 
 `GetNativeHandles()` on a launcher controller returns `frame = nil`,
 `kind = "launcher"`, and `initializer` set to the Blizzard button initializer,
-alongside `category`, `categoryID`, `mode`, and `layout` as in §4.
+alongside `category`, `categoryID`, `mode`, and `layout` as in the Controller methods section.
 
 ### Requiring version 2
 
 Launcher entries need Foundry.Settings API version 2. The Foundry copy that
 loads may be older than the one you shipped, because only one copy runs and it
-is the first one loaded. For the reason, see
-[Which copy runs, and why](Packaging-Foundry#which-copy-runs-and-why). Pick one
+is the first one loaded, unless a newer 1.0.115 or later copy upgrades it in place. For
+the reason, see [Which copy runs, and why](Packaging-Foundry#which-copy-runs-and-why). Pick one
 of two approaches:
 
 ```lua
